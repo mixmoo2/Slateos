@@ -259,6 +259,26 @@ local function drawBox(surface, x, y, width, height, foreground, background)
   fill(surface, x, y + height - 1, width, "+" .. string.rep("-", width - 2) .. "+", foreground, background)
 end
 
+local function drawButton(surface, x, y, label, action, player, targets, width)
+  local text = "[" .. tostring(label) .. "]"
+  width = math.max(#text, math.floor(tonumber(width) or #text))
+  fill(surface, x, y, width, text, C.black, C.yellow)
+  if targets then
+    targets[#targets + 1] = {
+      x1 = x, y1 = y, x2 = x + width - 1, y2 = y,
+      action = action, player = player,
+    }
+  end
+end
+
+local function targetAt(targets, x, y)
+  for _, target in ipairs(targets or {}) do
+    if x >= target.x1 and x <= target.x2 and y >= target.y1 and y <= target.y2 then
+      return target
+    end
+  end
+end
+
 local function cardColour(card)
   if card and (card.suit == "H" or card.suit == "D") then return C.red end
   return C.black
@@ -399,13 +419,20 @@ local function drawComputer(game, monitorName)
       player.wins, player.losses, player.pushes), C.lightGray, C.green)
   end
 
-  local footer = game.phase == "result"
-    and "SPACE/ENTER NEXT ROUND   Q QUIT"
-    or "H HIT   S STAND   Q QUIT"
+  local footer
+  if monitorName then
+    footer = game.phase == "result"
+      and "TOUCH TABLE: NEXT/QUIT OR SPACE/Q"
+      or "TOUCH YOUR SEAT OR H HIT / S STAND"
+  else
+    footer = game.phase == "result"
+      and "SPACE/ENTER NEXT ROUND   Q QUIT"
+      or "H HIT   S STAND   Q QUIT"
+  end
   bar(term, height, width, " " .. footer, C.black, C.lightGray)
 end
 
-local function drawMonitorLines(game, monitor, width, height)
+local function drawMonitorLines(game, monitor, width, height, targets)
   monitor.setBackgroundColor(C.green or C.black)
   monitor.clear()
   bar(monitor, 1, width, " BLACKJACK", C.yellow, C.black)
@@ -425,65 +452,114 @@ local function drawMonitorLines(game, monitor, width, height)
       active and C.black or C.white, active and C.yellow or C.green)
     drawTokens(monitor, tokenX, row, player.hand, false, width - tokenX + 1)
   end
+
+  local actionY = height - 2
+  if actionY > 3 + #game.players then
+    if game.phase == "result" then
+      drawButton(monitor, 2, actionY, "NEXT", "next", nil, targets)
+      drawButton(monitor, 9, actionY, "QUIT", "quit", nil, targets)
+    elseif game.current then
+      drawButton(monitor, 2, actionY, "HIT", "hit", game.current, targets)
+      drawButton(monitor, 8, actionY, "STAND", "stand", game.current, targets)
+    end
+  end
   local footer = game.phase == "result"
-    and "SPACE NEXT ROUND   Q QUIT"
-    or (width < 34 and "H HIT  S STAND  Q QUIT" or "H HIT   S STAND   Q QUIT   PASS THE KEYBOARD")
+    and "SPACE NEXT   Q QUIT"
+    or (width < 34 and "TAP HIT/STAND OR H/S" or "TAP HIT/STAND OR H/S   Q QUIT")
   bar(monitor, height, width, " " .. footer, C.black, C.lightGray)
 end
 
-local function drawMonitor(game, monitor)
+local function drawSeatPanel(monitor, x, y, width, height, player, index, active, targets)
+  drawBox(monitor, x, y, width, height, active and C.yellow or C.gray, C.green)
+  local displayName = player.name == ("P" .. index) and "" or (" " .. player.name)
+  local label = (active and "> " or "  ") .. "P" .. index .. displayName
+  fill(monitor, x + 1, y + 1, width - 2, label,
+    active and C.yellow or C.white, C.green)
+  local totalLabel = width >= 24 and ("TOTAL " .. tostring(total(player.hand)))
+    or ("T" .. tostring(total(player.hand)))
+  put(monitor, x + math.max(1, width - #totalLabel - 1), y + 1,
+    totalLabel, C.lightGray, C.green)
+  drawTokens(monitor, x + 1, y + 2, player.hand, false, width - 2)
+
+  local buttonY = y + height - 2
+  if active then
+    drawButton(monitor, x + 1, buttonY, "HIT", "hit", index, targets)
+    drawButton(monitor, x + 7, buttonY, "STAND", "stand", index, targets)
+  elseif player.result then
+    put(monitor, x + 1, buttonY, player.result, resultColour(player.result), C.green)
+  else
+    put(monitor, x + 1, buttonY, "WAITING", C.gray, C.green)
+  end
+end
+
+local function drawMonitorTable(game, monitor, width, height, targets)
+  monitor.setBackgroundColor(C.green or C.black)
+  monitor.clear()
+  bar(monitor, 1, width, " BLACKJACK   TOUCH YOUR SEAT", C.yellow, C.black)
+
+  local topWidth = math.min(30, width - 2)
+  local topX = math.floor((width - topWidth) / 2) + 1
+  local sideWidth = math.min(18, math.floor((width - 16) / 2))
+  local sideHeight = height - 12
+  local top = { x = topX, y = 2, w = topWidth, h = 5 }
+  local bottom = { x = topX, y = height - 4, w = topWidth, h = 5 }
+  local left = { x = 1, y = 7, w = sideWidth, h = sideHeight }
+  local right = { x = width - sideWidth + 1, y = 7, w = sideWidth, h = sideHeight }
+  local count = #game.players
+  local positions
+  if count == 1 then positions = { bottom }
+  elseif count == 2 then positions = { top, bottom }
+  elseif count == 3 then positions = { top, right, bottom }
+  else positions = { top, right, bottom, left } end
+
+  for index, player in ipairs(game.players) do
+    local seat = positions[index]
+    local active = game.phase == "play" and game.current == index
+    drawSeatPanel(monitor, seat.x, seat.y, seat.w, seat.h, player, index, active, targets)
+  end
+
+  local centerX = sideWidth + 2
+  local centerWidth = width - 2 * sideWidth - 2
+  local centerY = 7
+  local centerHeight = height - 12
+  drawBox(monitor, centerX, centerY, centerWidth, centerHeight, C.gray, C.green)
+  local dealerLabel = centerWidth >= 16 and ("DEALER " .. dealerTotalText(game))
+    or ("D" .. dealerTotalText(game))
+  put(monitor, centerX + 1, centerY + 1, dealerLabel, C.yellow, C.green)
+  if centerWidth >= 18 then
+    drawHand(monitor, centerX + 1, centerY + 2, game.dealer.hand, game.dealer.hidden,
+      true, centerWidth - 2)
+  else
+    drawTokens(monitor, centerX + 1, centerY + 2, game.dealer.hand, game.dealer.hidden,
+      centerWidth - 2)
+  end
+
+  local buttonY = centerY + centerHeight - 2
+  if game.phase == "result" then
+    if centerWidth >= 16 then
+      drawButton(monitor, centerX + 1, buttonY, "NEXT", "next", nil, targets, 6)
+      drawButton(monitor, centerX + 8, buttonY, "QUIT", "quit", nil, targets, 6)
+    else
+      drawButton(monitor, centerX + 1, buttonY, "N", "next", nil, targets, 3)
+      drawButton(monitor, centerX + 5, buttonY, "Q", "quit", nil, targets, 3)
+    end
+  else
+    fill(monitor, centerX + 1, buttonY, centerWidth - 2, "TAP YOUR SEAT", C.gray, C.green)
+  end
+  return true
+end
+
+local function drawMonitor(game, monitor, targets)
+  targets = targets or {}
+  for index = #targets, 1, -1 do targets[index] = nil end
   local ok, width, height = pcall(function() return monitor.getSize() end)
   width, height = tonumber(width), tonumber(height)
   if not ok or not width or not height then return false end
 
-  monitor.setBackgroundColor(C.green or C.black)
-  monitor.clear()
-  bar(monitor, 1, width, " BLACKJACK", C.yellow, C.black)
-  put(monitor, 2, 2, "DEALER", C.yellow, C.green)
-  put(monitor, math.max(1, width - 13), 2, "TOTAL " .. dealerTotalText(game),
-    C.lightGray, C.green)
-  drawHand(monitor, 2, 3, game.dealer.hand, game.dealer.hidden, true, width - 3)
-
-  local count = #game.players
-  local columns = count <= 2 and count or 2
-  local rows = math.ceil(count / columns)
-  local areaTop = 7
-  local areaHeight = height - areaTop - 1
-  local panelHeight = math.floor((areaHeight - (rows - 1)) / rows)
-  local panelWidth = math.floor((width - 2 - (columns - 1)) / columns)
-  if panelHeight < 4 or panelWidth < 18 then
-    drawMonitorLines(game, monitor, width, height)
-    return true
+  if width >= 50 and height >= 19 then
+    return drawMonitorTable(game, monitor, width, height, targets)
   end
-
-  for index, player in ipairs(game.players) do
-    local column = (index - 1) % columns
-    local row = math.floor((index - 1) / columns)
-    local x = 1 + column * (panelWidth + 1)
-    local y = areaTop + row * (panelHeight + 1)
-    local active = game.phase == "play" and game.current == index
-    drawBox(monitor, x, y, panelWidth, panelHeight,
-      active and C.yellow or C.gray, C.green)
-    fill(monitor, x + 1, y + 1, panelWidth - 2,
-      (active and " > " or "   ") .. (player.name or ("P" .. index)),
-      active and C.yellow or C.white, C.green)
-    put(monitor, x + math.max(1, panelWidth - 9), y + 1,
-      "TOTAL " .. tostring(total(player.hand)), C.lightGray, C.green)
-    if panelHeight >= 7 then
-      drawHand(monitor, x + 1, y + 2, player.hand, false, true, panelWidth - 2)
-    else
-      drawTokens(monitor, x + 1, y + 2, player.hand, false, panelWidth - 2)
-    end
-    if player.result then
-      local resultY = panelHeight >= 7 and y + 5 or y + 3
-      put(monitor, x + 1, resultY, player.result, resultColour(player.result), C.green)
-    end
-  end
-
-  local footer = game.phase == "result"
-    and "SPACE NEXT ROUND   Q QUIT"
-    or (width < 34 and "H HIT  S STAND  Q QUIT" or "H HIT   S STAND   Q QUIT   PASS THE KEYBOARD")
-  bar(monitor, height, width, " " .. footer, C.black, C.lightGray)
+  drawMonitorLines(game, monitor, width, height, targets)
   return true
 end
 
@@ -501,9 +577,20 @@ local function findMonitor(ctx)
   end
 end
 
+local MONITOR_SCALES = { 0.5, 0.75, 1, 1.25, 1.5, 2 }
+
 local function configureMonitor(monitor)
   if not monitor then return false end
-  pcall(monitor.setTextScale, 0.5)
+  local chosen
+  for _, scale in ipairs(MONITOR_SCALES) do
+    pcall(monitor.setTextScale, scale)
+    local ok, width, height = pcall(function() return monitor.getSize() end)
+    width, height = tonumber(width), tonumber(height)
+    if ok and width and height and width >= 50 and height >= 19 then
+      chosen = scale
+    end
+  end
+  pcall(monitor.setTextScale, chosen or 0.5)
   local ok, width, height = pcall(function() return monitor.getSize() end)
   return ok and tonumber(width) and tonumber(height)
 end
@@ -560,9 +647,10 @@ function M.run(ctx)
   end
 
   local game = M.newGame(count)
+  local touchTargets = {}
   local function refresh()
     if monitor then
-      local ok, alive = pcall(drawMonitor, game, monitor)
+      local ok, alive = pcall(drawMonitor, game, monitor, touchTargets)
       if not ok or not alive then
         monitor, monitorName = nil, nil
         if count > 1 then
@@ -571,6 +659,8 @@ function M.run(ctx)
           return false
         end
       end
+    else
+      for index = #touchTargets, 1, -1 do touchTargets[index] = nil end
     end
     drawComputer(game, monitorName)
     return true
@@ -578,19 +668,36 @@ function M.run(ctx)
 
   if not refresh() then return end
   while true do
-    local event, value = os.pullEvent()
+    local event, one, two, three = os.pullEvent()
     if event == "terminate" then return end
     if event == "key" then
-      if value == keys.q or value == keys.escape then return end
+      if one == keys.q or one == keys.escape then return end
       if game.phase == "result" then
-        if value == keys.space or value == keys.enter then M.nextRound(game) end
+        if one == keys.space or one == keys.enter then M.nextRound(game) end
       elseif game.phase == "play" then
-        if value == keys.h then M.hit(game)
-        elseif value == keys.s then M.stand(game) end
+        if one == keys.h then M.hit(game)
+        elseif one == keys.s then M.stand(game) end
       end
       if not refresh() then return end
+    elseif event == "monitor_touch" then
+      if monitor and one == monitorName and two and three then
+        local target = targetAt(touchTargets, two, three)
+        if target then
+          if target.action == "quit" then return end
+          if target.action == "next" then
+            if game.phase == "result" then M.nextRound(game) end
+          elseif target.action == "hit" or target.action == "stand" then
+            if game.phase == "play" and game.current == target.player then
+              if target.action == "hit" then M.hit(game) else M.stand(game) end
+            else
+              game.message = "Wait for your turn."
+            end
+          end
+          if not refresh() then return end
+        end
+      end
     elseif event == "monitor_resize" or event == "peripheral" or event == "peripheral_detach" then
-      if value == monitorName then monitor, monitorName = nil, nil end
+      if one == monitorName then monitor, monitorName = nil, nil end
       local found, name = findMonitor(ctx)
       if found and configureMonitor(found) then
         monitor, monitorName = found, name

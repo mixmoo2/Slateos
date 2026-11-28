@@ -31,8 +31,8 @@ return {
       version = "1.0.0",
       description = "Play the dealer solo or with 1-4 players on an optional monitor table.",
       file = "apps/blackjack.lua",
-      size = 20527,
-      checksum = "61d7b04af7e535ea",
+      size = 24656,
+      checksum = "32eceacd514f36cd",
     },
   },
 }
