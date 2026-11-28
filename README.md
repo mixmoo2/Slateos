@@ -1,5 +1,6 @@
 # Slate OS
-
+wget https://raw.githubusercontent.com/mixmoo2/Slateos/main/slate-install.lua slate-install.lua
+slate-install
 A small operating system for a CC: Tweaked **advanced computer** with a
 speaker, printer, modem, monitor and a RAID of disk drives. Plain Lua, no
 libraries needed.
