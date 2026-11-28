@@ -701,13 +701,33 @@ function M.run(ctx)
 
   local game = M.newGame(count)
   local touchTargets = {}
+  local function drawCurrent()
+    local ok, alive = pcall(drawMonitor, game, monitor, touchTargets)
+    return ok and alive, (not ok and tostring(alive) or nil)
+  end
   local function refresh()
     if monitor then
-      local ok, alive = pcall(drawMonitor, game, monitor, touchTargets)
-      if not ok or not alive then
+      local drawn, why = drawCurrent()
+      if not drawn then
+        -- A monitor that was just scaled, or one on a wired network that is
+        -- reconnecting, can miss the first draw. Give it one more chance
+        -- before dropping the table back to the computer.
+        os.sleep(0.5)
+        drawn, why = drawCurrent()
+      end
+      if not drawn then
+        local found, name = findMonitor(ctx)
+        if found and configureMonitor(found) then
+          monitor, monitorName = found, name
+          drawn, why = drawCurrent()
+        end
+      end
+      if not drawn then
         monitor, monitorName = nil, nil
         if count > 1 then
           ui.message({ "The monitor stopped responding.", "",
+            why and ("Monitor error: " .. why) or "The monitor did not return its size.",
+            "Use an Advanced Monitor for the touch table.",
             "Reconnect it and restart Blackjack for a multiplayer table." }, "Blackjack")
           return false
         end
