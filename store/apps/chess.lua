@@ -554,6 +554,7 @@ local function hostGame(ui, web, state)
   local cursor = { x = 5, y = 2 }
   local selected
   while true do
+    local hostTurn = state.game.status == "playing" and state.game.turn == "w"
     local targets = selected and moveTargets(state.game, selected.x, selected.y) or nil
     drawBoard(ui, M.view(state.game, "w"), cursor, selected, targets)
     local event, a, b, c, message = os.pullEventRaw()
@@ -564,7 +565,7 @@ local function hostGame(ui, web, state)
         startGame(state)
         selected = nil
         cursor = { x = 5, y = 2 }
-      elseif state.game.status == "playing" then
+      elseif hostTurn then
         if a == ui.keys.left then cursor.x = math.max(1, cursor.x - 1)
         elseif a == ui.keys.right then cursor.x = math.min(8, cursor.x + 1)
         elseif a == ui.keys.up then cursor.y = math.min(8, cursor.y + 1)
@@ -602,6 +603,9 @@ local function clientGame(ui, web, hostSite, token)
     else err = why or (result and result.error) or "the host did not answer" end
   end
   refresh()
+  -- A single persistent poll timer: recreating it after every arrow key made
+  -- the old timers queue up and the state stopped updating.
+  local timer = os.startTimer(1)
   while true do
     if view then
       local targets = selected and view.board and nil
@@ -614,12 +618,11 @@ local function clientGame(ui, web, hostSite, token)
       ui.text(2, 4, tostring(err or ""), C.red, C.black)
       ui.footer("Q leave")
     end
-    local timer = os.startTimer(1)
     local event, a = os.pullEvent()
     if event == "terminate" then break end
     if event == "key" then
       if a == ui.keys.q or a == ui.keys.escape then break end
-      if view and view.status == "playing" then
+      if view and view.status == "playing" and view.turn == view.yourColor then
         if a == ui.keys.left then cursor.x = math.max(1, cursor.x - 1)
         elseif a == ui.keys.right then cursor.x = math.min(8, cursor.x + 1)
         elseif a == ui.keys.up then cursor.y = math.min(8, cursor.y + 1)
@@ -633,10 +636,13 @@ local function clientGame(ui, web, hostSite, token)
           elseif p and p.color == view.yourColor then
             selected = { x = cursor.x, y = cursor.y }
           else
+            -- The ask can consume the pending timer; keep polling afterwards.
+            timer = nil
             local result, why = web.ask(hostSite.server, "chess", "act", {
               token = token, fx = selected.x, fy = selected.y,
               tx = cursor.x, ty = cursor.y, promotion = "q",
             }, 3)
+            timer = os.startTimer(1)
             if result and result.state then view = result.state else err = why end
             selected = nil
           end
@@ -644,6 +650,7 @@ local function clientGame(ui, web, hostSite, token)
       end
     elseif event == "timer" and a == timer then
       refresh()
+      timer = os.startTimer(1)
     end
   end
 end

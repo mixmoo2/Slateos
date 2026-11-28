@@ -379,6 +379,9 @@ local function clientGame(ui, web, hostSite, token)
     else err = why or (result and result.error) or "the host did not answer" end
   end
   refresh()
+  -- Keep one poll timer alive. Starting it inside the loop on every key/drag
+  -- left stale timers ahead of the current one, so state stopped refreshing.
+  local timer = os.startTimer(1)
   while true do
     if view then
       local active = view.phase == "play" and view.yourIndex == view.current
@@ -391,7 +394,6 @@ local function clientGame(ui, web, hostSite, token)
       ui.text(2, 4, tostring(err or ""), C.red, C.blue)
       ui.footer("Q leave")
     end
-    local timer = os.startTimer(1)
     local event, a = os.pullEvent()
     if event == "terminate" then break end
     if event == "key" then
@@ -402,13 +404,17 @@ local function clientGame(ui, web, hostSite, token)
         elseif a == ui.keys.up then cursor.y = math.max(1, cursor.y - 1)
         elseif a == ui.keys.down then cursor.y = math.min(SIZE, cursor.y + 1)
         elseif a == ui.keys.enter then
+          -- The ask may consume the pending poll timer; start a fresh one.
+          timer = nil
           local result, why = web.ask(hostSite.server, "battleship", "act",
             { token = token, x = cursor.x, y = cursor.y }, 3)
+          timer = os.startTimer(1)
           if result and result.state then view = result.state else err = why end
         end
       end
     elseif event == "timer" and a == timer then
       refresh()
+      timer = os.startTimer(1)
     end
   end
 end

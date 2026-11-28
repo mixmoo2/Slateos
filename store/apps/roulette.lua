@@ -7,6 +7,7 @@ local M = {
 }
 
 local C = colors or {}
+local surfaceSizes = {}
 local WHEEL = {
   0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10,
   5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26,
@@ -199,10 +200,19 @@ local function pad(value, width)
   return value .. string.rep(" ", width - #value)
 end
 
-local function put(surface, x, y, text, foreground, background)
+local function surfaceSize(surface)
+  local cached = surfaceSizes[surface]
+  if cached then return cached[1], cached[2] end
   local ok, width, height = pcall(function() return surface.getSize() end)
   width, height = tonumber(width), tonumber(height)
-  if not ok or not width or not height or y < 1 or y > height then return end
+  if not ok or not width or not height then return nil end
+  surfaceSizes[surface] = { width, height }
+  return width, height
+end
+
+local function put(surface, x, y, text, foreground, background)
+  local width, height = surfaceSize(surface)
+  if not width or not height or y < 1 or y > height then return end
   text = tostring(text or "")
   if x < 1 then text = text:sub(2 - x); x = 1 end
   if x > width or text == "" then return end
@@ -413,6 +423,7 @@ end
 local function drawComputer(game, monitorName)
   local width, height = term.getSize()
   width, height = tonumber(width) or 1, tonumber(height) or 1
+  surfaceSizes[term] = { width, height }
   term.setBackgroundColor(C.green or C.black)
   term.clear()
   bar(term, 1, width, " ROULETTE", C.yellow, C.black)
@@ -447,6 +458,7 @@ local function drawMonitor(game, monitor, targets)
   local ok, width, height = pcall(function() return monitor.getSize() end)
   width, height = tonumber(width), tonumber(height)
   if not ok or not width or not height then return false end
+  surfaceSizes[monitor] = { width, height }
   if width >= 50 and height >= 19 then
     return drawMonitorTable(game, monitor, width, height, targets)
   end
@@ -472,16 +484,25 @@ local MONITOR_SCALES = { 0.5, 0.75, 1, 1.25, 1.5, 2 }
 
 local function configureMonitor(monitor)
   if not monitor then return false end
-  local chosen
-  for _, scale in ipairs(MONITOR_SCALES) do
-    pcall(monitor.setTextScale, scale)
+  local function size()
     local ok, width, height = pcall(function() return monitor.getSize() end)
     width, height = tonumber(width), tonumber(height)
-    if ok and width and height and width >= 50 and height >= 19 then chosen = scale end
+    if ok and width and height then return width, height end
   end
-  pcall(monitor.setTextScale, chosen or 0.5)
-  local ok, width, height = pcall(function() return monitor.getSize() end)
-  return ok and tonumber(width) and tonumber(height)
+
+  -- If it is already large enough, leave the scale alone. Each setTextScale
+  -- can produce another monitor_resize; changing it on every event locked up
+  -- the table games.
+  local width, height = size()
+  if width and height and width >= 50 and height >= 19 then return true end
+
+  for _, scale in ipairs(MONITOR_SCALES) do
+    pcall(monitor.setTextScale, scale)
+    width, height = size()
+    if width and height and width >= 50 and height >= 19 then return true end
+  end
+  pcall(monitor.setTextScale, 0.5)
+  return size() ~= nil
 end
 
 local function choosePlayers(ui, monitorName)
@@ -554,7 +575,9 @@ function M.run(ctx)
 
   local function scheduleSpin()
     if game.phase == "spin" and not spinTimer then
-      spinTimer = os.startTimer(0.08)
+      -- Eight frames a second is still lively on a monitor and leaves the
+      -- computer enough time to answer touches and key presses.
+      spinTimer = os.startTimer(0.12)
     end
   end
 
@@ -604,7 +627,10 @@ function M.run(ctx)
           scheduleSpin()
         end
       end
-    elseif event == "monitor_resize" or event == "peripheral" or event == "peripheral_detach" then
+    elseif event == "monitor_resize" then
+      -- Keep the same monitor; reconfiguring here emitted more resize events.
+      if not refresh() then return end
+    elseif event == "peripheral" or event == "peripheral_detach" then
       monitor, monitorName = nil, nil
       local found, name = findMonitor(ctx)
       if found and configureMonitor(found) then monitor, monitorName = found, name end

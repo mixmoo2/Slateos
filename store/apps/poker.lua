@@ -759,6 +759,9 @@ local function clientGame(ui, web, hostSite, token)
     end
   end
   refresh()
+  -- One poll timer for the whole loop. Starting a fresh timer on every key
+  -- press left older timers queued, so the matching one was never reached.
+  local timer = os.startTimer(1)
   while true do
     if view then
       drawGame(ui, view, token, selection, false)
@@ -770,7 +773,6 @@ local function clientGame(ui, web, hostSite, token)
       ui.text(2, 4, tostring(err or ""), C.red, C.green)
       ui.footer("Q leave")
     end
-    local timer = os.startTimer(1)
     local event, a = os.pullEvent()
     if event == "terminate" then break end
     if event == "key" then
@@ -784,8 +786,11 @@ local function clientGame(ui, web, hostSite, token)
         elseif a == ui.keys.c then kind = view.bet > 0 and "call" or "check"
         elseif a == ui.keys.r then kind = "raise" end
         if kind then
+          -- Keep the poll timer alive even when this request consumes it.
+          timer = nil
           local result, why = web.ask(hostSite.server, "poker", "act",
             { token = token, kind = kind }, 3)
+          timer = os.startTimer(1)
           if result and result.state then view = result.state else err = why end
         end
       elseif view and view.phase == "draw" and view.yourIndex == view.current then
@@ -795,14 +800,17 @@ local function clientGame(ui, web, hostSite, token)
         elseif a == ui.keys.enter then
           local discard = {}
           for index in pairs(selection) do if selection[index] then discard[#discard + 1] = index end end
+          timer = nil
           local result, why = web.ask(hostSite.server, "poker", "act",
             { token = token, kind = "draw", discard = discard }, 3)
+          timer = os.startTimer(1)
           if result and result.state then view = result.state else err = why end
           selection = {}
         end
       end
     elseif event == "timer" and a == timer then
       refresh()
+      timer = os.startTimer(1)
     end
   end
 end

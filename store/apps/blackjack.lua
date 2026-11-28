@@ -7,6 +7,7 @@ local M = {
 }
 
 local C = colors or {}
+local surfaceSizes = {}
 local RANKS = { "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K" }
 local SUITS = {
   { key = "S", red = false },
@@ -249,10 +250,19 @@ local function pad(value, width)
   return value .. string.rep(" ", width - #value)
 end
 
-local function put(surface, x, y, text, foreground, background)
+local function surfaceSize(surface)
+  local cached = surfaceSizes[surface]
+  if cached then return cached[1], cached[2] end
   local ok, width, height = pcall(function() return surface.getSize() end)
   width, height = tonumber(width), tonumber(height)
-  if not ok or not width or not height or y < 1 or y > height then return end
+  if not ok or not width or not height then return nil end
+  surfaceSizes[surface] = { width, height }
+  return width, height
+end
+
+local function put(surface, x, y, text, foreground, background)
+  local width, height = surfaceSize(surface)
+  if not width or not height or y < 1 or y > height then return end
   text = tostring(text or "")
   if x < 1 then
     text = text:sub(2 - x)
@@ -400,6 +410,7 @@ end
 local function drawComputer(game, monitorName)
   local width, height = term.getSize()
   width, height = tonumber(width) or 1, tonumber(height) or 1
+  surfaceSizes[term] = { width, height }
   local small = height < 18
   local cardHeight = small and 3 or 5
   local tableLabel = monitorName and ("TABLE: " .. tostring(monitorName)) or "COMPUTER TABLE"
@@ -589,6 +600,7 @@ local function drawMonitor(game, monitor, targets)
   local ok, width, height = pcall(function() return monitor.getSize() end)
   width, height = tonumber(width), tonumber(height)
   if not ok or not width or not height then return false end
+  surfaceSizes[monitor] = { width, height }
 
   if width >= 50 and height >= 19 then
     return drawMonitorTable(game, monitor, width, height, targets)
@@ -615,18 +627,25 @@ local MONITOR_SCALES = { 0.5, 0.75, 1, 1.25, 1.5, 2 }
 
 local function configureMonitor(monitor)
   if not monitor then return false end
-  local chosen
-  for _, scale in ipairs(MONITOR_SCALES) do
-    pcall(monitor.setTextScale, scale)
+  local function size()
     local ok, width, height = pcall(function() return monitor.getSize() end)
     width, height = tonumber(width), tonumber(height)
-    if ok and width and height and width >= 50 and height >= 19 then
-      chosen = scale
-    end
+    if ok and width and height then return width, height end
   end
-  pcall(monitor.setTextScale, chosen or 0.5)
-  local ok, width, height = pcall(function() return monitor.getSize() end)
-  return ok and tonumber(width) and tonumber(height)
+
+  -- Do not keep changing the scale when the monitor is already large enough:
+  -- every setTextScale can emit another monitor_resize, which used to feed the
+  -- event loop forever and make the screen lock up.
+  local width, height = size()
+  if width and height and width >= 50 and height >= 19 then return true end
+
+  for _, scale in ipairs(MONITOR_SCALES) do
+    pcall(monitor.setTextScale, scale)
+    width, height = size()
+    if width and height and width >= 50 and height >= 19 then return true end
+  end
+  pcall(monitor.setTextScale, 0.5)
+  return size() ~= nil
 end
 
 local function choosePlayers(ui, monitorName)
@@ -733,7 +752,11 @@ function M.run(ctx)
           if not refresh() then return end
         end
       end
-    elseif event == "monitor_resize" or event == "peripheral" or event == "peripheral_detach" then
+    elseif event == "monitor_resize" then
+      -- The monitor changed size or scale. Keep using it; only a detach needs
+      -- another scan. Reconfiguring here generated more resize events.
+      if not refresh() then return end
+    elseif event == "peripheral" or event == "peripheral_detach" then
       monitor, monitorName = nil, nil
       local found, name = findMonitor(ctx)
       if found and configureMonitor(found) then
