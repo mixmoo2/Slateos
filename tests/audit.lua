@@ -1799,7 +1799,7 @@ local function auditStore()
 
   local catalogueText = hostFile("store/index.lua")
   local catalogue, catalogueErr = appstore.parseCatalog(catalogueText or "")
-  check(catalogue ~= nil and #catalogue.apps == 5,
+  check(catalogue ~= nil and #catalogue.apps == 7,
     "the GitHub store catalogue parses", catalogueErr)
   check(catalogue and catalogue.apps[1].id == "clock",
     "the catalogue lists the example apps")
@@ -1809,6 +1809,10 @@ local function auditStore()
     "the catalogue lists Roulette")
   check(catalogue and catalogue.apps[5].id == "poker",
     "the catalogue lists online Poker")
+  check(catalogue and catalogue.apps[6].id == "battleship",
+    "the catalogue lists online Battleship")
+  check(catalogue and catalogue.apps[7].id == "chess",
+    "the catalogue lists online Chess")
   local blackjack = dofile("store/apps/blackjack.lua")
   check(blackjack.total({ { rank = "A" }, { rank = "K" } }) == 21,
     "Blackjack counts aces and face cards")
@@ -1833,6 +1837,29 @@ local function auditStore()
     card("A", "S"), card("K", "S"), card("Q", "S"), card("J", "S"),
     card("10", "S"), card("2", "H"), card("3", "D") })
   check(seven.category == 8, "Poker picks the best five of seven")
+  local battleship = dofile("store/apps/battleship.lua")
+  local fleet, grid = battleship.placeFleet()
+  local cells = 0
+  for _, ship in ipairs(fleet) do cells = cells + ship.size end
+  check(cells == 17, "Battleship places a complete fleet")
+  local overlap = false
+  for y = 1, battleship.SIZE do
+    for x = 1, battleship.SIZE do
+      if grid[y][x] and grid[y][x] > #fleet then overlap = true end
+    end
+  end
+  check(not overlap, "Battleship keeps ships inside the fleet")
+  local chess = dofile("store/apps/chess.lua")
+  local board = chess.initialState()
+  check(#chess.legalMoves(board, "w") == 20, "Chess starts with twenty legal moves")
+  local function play(state, fx, fy, tx, ty)
+    return chess.makeMove(state, fx, fy, tx, ty, "q")
+  end
+  check(play(board, 6, 2, 6, 3), "Chess accepts a pawn move")
+  check(play(board, 5, 7, 5, 5), "Chess accepts a black pawn reply")
+  check(play(board, 7, 2, 7, 4), "Chess accepts a second white pawn move")
+  check(play(board, 4, 8, 8, 4), "Chess accepts the mating queen move")
+  check(board.status == "checkmate", "Chess detects Fool's Mate")
 
   local apps = ctx.applist(ctx)
   local hasStore = false

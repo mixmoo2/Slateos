@@ -288,8 +288,8 @@ https://raw.githubusercontent.com/<owner>/<repo>/main/store/index.lua
 The ComputerCraft server must allow `raw.githubusercontent.com` in its HTTP
 whitelist. The catalogue is `store/index.lua`; each entry points at a file in
 `store/apps/`, optionally with a byte size and checksum. Example apps Clock,
-Dice, Blackjack, Roulette and Poker are included. See [`store/README.md`](store/README.md)
-for the entry format and how to add one.
+Dice, Blackjack, Roulette, Poker, Battleship and Chess are included. See
+[`store/README.md`](store/README.md) for the entry format and how to add one.
 
 Blackjack supports one player on the computer or a local table of up to four.
 Attach a monitor (a 3x3 monitor makes a good floor/table screen), choose the
@@ -308,6 +308,15 @@ a table**, and pick the host. The host can start with 2-4 players. Both 5-card
 draw and 7-card stud use hidden hands, antes, fixed 5-chip raises and a shared
 pot. Players need a Slate account on each computer and a modem; nothing goes
 out to the internet.
+
+Battleship also runs over the in-game Slate Web. One computer hosts and the
+other joins; the host keeps the fleets secret and resolves each shot. Aim with
+the arrow keys, press Enter to fire, and press R for a rematch.
+
+Chess is hosted the same way over the in-game Slate Web. The host plays White
+and the joining computer plays Black; the host validates every move, including
+castling, en passant, promotion to a queen, check and checkmate. Use the arrow
+keys to move the cursor and Enter to pick up or move a piece.
 
 ## Console
 

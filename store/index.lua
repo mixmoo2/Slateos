@@ -52,5 +52,23 @@ return {
       size = 29094,
       checksum = "5a909b888aaee6f6",
     },
+    {
+      id = "battleship",
+      name = "Battleship",
+      version = "1.0.0",
+      description = "Online two-player Battleship over Slate Web.",
+      file = "apps/battleship.lua",
+      size = 16369,
+      checksum = "2c3b3d2e716a1f28",
+    },
+    {
+      id = "chess",
+      name = "Chess",
+      version = "1.0.0",
+      description = "Online two-player Chess over Slate Web.",
+      file = "apps/chess.lua",
+      size = 25072,
+      checksum = "52525f37bca0c8ad",
+    },
   },
 }
