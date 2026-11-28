@@ -489,7 +489,7 @@ local function buildGuide(ui)
     { text = "2. Put a wired modem on every chest and on the printer, then cable them to the computer.", tone = "plain" },
     { text = "3. Put a hopper under Paper input pointing into the printer's paper tray (top side).", tone = "plain" },
     { text = "4. Put a hopper under Dye input pointing into the printer's ink slot (back or side).", tone = "plain" },
-    { text = "5. Put a hopper under the printer's output tray pointing into Results.", tone = "plain" },
+    { text = "5. Put a hopper under the printer's output tray pointing into Results. It must only take printed pages; filter it if it can reach the paper or ink slots.", tone = "plain" },
     { text = "6. Stock is the double chest: plain paper and every dye you own, plus spares. Results keeps finished sheets.", tone = "plain" },
     { text = "" },
     { text = "The app pulls one paper and one dye from Stock for a pass, then moves the printed sheet from Results back to Paper input for the next colour. The final sheet stays in Results. Keep the input chests small; do not preload every colour into Dye input.", tone = "good" },
@@ -745,10 +745,35 @@ local function returnWrongDye(roles, colour)
   return true
 end
 
+local function recoverRawOutput(roles)
+  -- A fast output hopper can grab paper or dye while the input hopper is
+  -- still feeding the printer. Put those raw supplies back where they belong
+  -- instead of leaving them in Results.
+  local output = itemList(roles.output)
+  local moved = 0
+  local stockName = roleNames(roles, "supply")[1]
+  for slot, item in pairs(output or {}) do
+    if type(item) == "table" then
+      local target
+      if isPaper(item) then
+        target = roles.paper
+      elseif isDyeItem(item.name) then
+        target = stockName
+      end
+      if target and moveOne(roles.output, target, slot) > 0 then
+        moved = moved + 1
+      end
+    end
+  end
+  return moved
+end
+
 local function preparePass(roles, printer, pass, passIndex)
   if not roles.output then
     return nil, "No Results chest is set up. Run Set up chests first."
   end
+
+  recoverRawOutput(roles)
 
   -- The input hopper may already have taken the sheet from Paper input and
   -- put it in the printer, so either place proves the printer has paper.
@@ -903,19 +928,17 @@ local function printJob(ctx, paint, vfs, roles, ui, poster)
     if #page.passes > 0 then
       sheetIndex = sheetIndex + 1
       for passIndex, pass in ipairs(page.passes) do
-        local paperStock = stockOf(roleNames(roles, "paper")).paper
+                local paperStock = stockOf(roleNames(roles, "paper")).paper
         local dyeStock = stockOf(roleNames(roles, "dye")).dyeColours[pass.name] or 0
+        local before = printedSlots(roles.output)
         printProgress(ui, item, page, passIndex, pass, sheets, sheetIndex,
           paperStock, dyeStock, "Taking the needed items from Stock...")
         local ready, why = preparePass(roles, printer, pass, passIndex)
         if not ready then stopJob(why); return end
 
-        paperStock = stockOf(roleNames(roles, "paper")).paper
-        dyeStock = stockOf(roleNames(roles, "dye")).dyeColours[pass.name] or 0
-        printProgress(ui, item, page, passIndex, pass, sheets, sheetIndex,
-          paperStock, dyeStock, "Feeding the printer, then printing...")
-
-        local before = printedSlots(roles.output)
+        -- Print immediately. A hopper moves one item every four ticks
+        -- (0.4 s), so scanning chests or redrawing the screen here gives an
+        -- output hopper time to pull the just-loaded paper or dye first.
         local printed, printWhy = paint.printPass(printer, pass, {
           title = string.format("%s  tile %d/%d  %s",
             poster and (item.label .. "  poster") or item.label,

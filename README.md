@@ -721,7 +721,8 @@ It shows the layout and then saves which wired chest is which:
 - **Paper input** has a hopper under it aimed into the printer's paper tray
   (the top side). **Dye input** has a hopper aimed into the printer's ink slot
   (the back or a side). **Results** catches pages from the printer's output
-  tray (the front or bottom).
+  tray (the front or bottom). The output hopper must only be able to take
+  printed pages; filter it if the printer exposes its paper or ink slots to it.
 - Put a wired modem on every chest and connect them to the computer. A double
   chest can appear as one 54-slot inventory or as two chest peripherals; the
   setup accepts both halves.
