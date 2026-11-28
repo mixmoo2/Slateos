@@ -289,7 +289,7 @@ https://raw.githubusercontent.com/<owner>/<repo>/main/store/index.lua
 The ComputerCraft server must allow `raw.githubusercontent.com` in its HTTP
 whitelist. The catalogue is `store/index.lua`; each entry points at a file in
 `store/apps/`, optionally with a byte size and checksum. Example apps Clock,
-Dice, Blackjack, Roulette, Poker, Battleship and Chess are included. See
+Dice, Blackjack, Roulette, Poker, Battleship, Chess and Print Shop are included. See
 [`store/README.md`](store/README.md) for the entry format and how to add one.
 
 Blackjack supports one player on the computer or a local table of up to four.
@@ -701,6 +701,40 @@ has no passes to print, and a blank poster tile is skipped rather than wasting
 a sheet. A 50x42 poster is four sheets; each tile gets only the colours that
 appear on it, not every colour in the whole poster, so a sky-and-grass poster
 might need two passes on the top sheets and three on the bottom ones.
+
+### Print Shop
+
+**Print Shop** is the Store app for the chest-fed build in the screenshots.
+It shows the layout and then saves which wired chest is which:
+
+```
+        [ supplies ][ supplies ]   <- double chest
+                 |
+        [ paper in ] [ printer ] [ dye in ]
+                         |
+                   [ output ]
+                         |
+                 [ computer + wired modem ]
+```
+
+- **Supplies** is the double chest with plain paper, every dye and spares.
+- **Paper input** holds plain paper; **dye input** holds one stack of each
+  colour; **output** is where finished sheets go.
+- Put a wired modem on every chest and connect them to the computer. A double
+  chest can appear as one 54-slot inventory or as two chest peripherals; the
+  setup accepts both halves.
+- **Set up chests** scans the inventories and remembers the names. If the
+  names change after a reboot, run setup again.
+- **Stock check / refill** counts paper, dyes and printed pages, and can move
+  paper or dye from the supplies chest into the input chests.
+- **Print a painting** and **Print a poster** use the same multi-pass method
+  as the Printer: fresh paper for pass one, then the same printed sheet back
+  in the tray for each later colour. The app tells you which dye to load; it
+  cannot feed the printer because CC printers have no inventory for pipes.
+
+The app saves its chest setup in your RAID folder, so the next visit can go
+straight to printing. It also does not change chest counts when a pass uses
+paper or dye; restock the input chests afterwards.
 
 ## Calculator
 
