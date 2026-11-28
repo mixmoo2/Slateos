@@ -287,8 +287,8 @@ https://raw.githubusercontent.com/<owner>/<repo>/main/store/index.lua
 
 The ComputerCraft server must allow `raw.githubusercontent.com` in its HTTP
 whitelist. The catalogue is `store/index.lua`; each entry points at a file in
-`store/apps/`, optionally with a byte size and checksum. Two example apps,
-Clock and Dice, are included. See [`store/README.md`](store/README.md) for the
+`store/apps/`, optionally with a byte size and checksum. Example apps Clock,
+Dice and Blackjack are included. See [`store/README.md`](store/README.md) for the
 entry format and how to add one.
 
 ## Console

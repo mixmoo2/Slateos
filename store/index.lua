@@ -25,5 +25,14 @@ return {
       size = 1749,
       checksum = "0704daeba5bfcc77",
     },
+    {
+      id = "blackjack",
+      name = "Blackjack",
+      version = "1.0.0",
+      description = "Play the dealer solo or with 1-4 players on an optional monitor table.",
+      file = "apps/blackjack.lua",
+      size = 20527,
+      checksum = "61d7b04af7e535ea",
+    },
   },
 }
