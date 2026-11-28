@@ -28,8 +28,8 @@ return {
     {
       id = "blackjack",
       name = "Blackjack",
-      version = "1.0.0",
-      description = "Play the dealer solo or with 1-4 players on an optional monitor table.",
+      version = "1.1.0",
+      description = "Play solo or seat 1-4 players around a touchscreen monitor table.",
       file = "apps/blackjack.lua",
       size = 24656,
       checksum = "32eceacd514f36cd",
