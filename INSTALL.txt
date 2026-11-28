@@ -12,17 +12,20 @@ On Windows .minecraft is usually  %appdata%\.minecraft
 On Linux it is usually        ~/.minecraft
 Modpacks keep it inside the instance folder, under saves/.
 
-Option A - one file (easiest)
------------------------------
-1. Download  slate-install.lua
-2. With the world OPEN: drag the file from your file browser onto the
-   ComputerCraft screen (Minecraft 1.16+). It lands in the computer's root.
-   With the world CLOSED: copy it into the computer folder above.
-3. In the computer run:      slate-install
-4. Then run:                 /slate/boot.lua
+Option A - wget (easiest, no upload limit)
+------------------------------------------
+1. In the computer shell, download the installer:
+
+     wget https://raw.githubusercontent.com/mixmoo2/Slateos/main/slate-install.lua slate-install.lua
+
+   The file is about 590 KB. wget downloads it directly on the computer, so
+   there is no browser upload size limit. The server must allow
+   raw.githubusercontent.com in its HTTP whitelist.
+2. Run:                      slate-install
+3. Then run:                 /slate/boot.lua
    or just reboot (Ctrl+R) - the installer also writes /startup.lua.
-5. You can delete slate-install afterwards. On a 1 MB computer the installer
-   removes itself before writing when it needs the room; upload it again if
+4. You can delete slate-install afterwards. On a 1 MB computer the installer
+   removes itself before writing when it needs the room; download it again if
    you ever need to reinstall.
 
 Option B - whole folder

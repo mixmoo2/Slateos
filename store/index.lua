@@ -19,11 +19,11 @@ return {
     {
       id = "dice",
       name = "Dice",
-      version = "1.0.0",
-      description = "Roll a six-sided die with the space bar.",
+      version = "1.1.0",
+      description = "Roll the full D&D set: d4, d6, d8, d10, d12, d20 and d100.",
       file = "apps/dice.lua",
-      size = 1000,
-      checksum = "e76fda067031cada",
+      size = 1749,
+      checksum = "0704daeba5bfcc77",
     },
   },
 }

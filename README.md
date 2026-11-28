@@ -66,13 +66,22 @@ tests/                       logic tests with a mock CC filesystem
 
 ## Install
 
-Copy the `slate` folder into the computer's root so `/slate/boot.lua` exists,
-then copy `startup.lua` into the root too. Reload the computer (`Ctrl+R`), or
-run `/slate/boot.lua` from the shell.
+The single-file installer is about 590 KB, which is too large to drag into the
+computer. Download it on the computer instead:
 
-In-game there is no web access, so copy the files however you normally do: the
-world save folder `saves/<world>/computercraft/computer/<id>/`, a floppy disk,
-`pastebin`/`wget`, or a Git-backed install program.
+```
+wget https://raw.githubusercontent.com/mixmoo2/Slateos/main/slate-install.lua slate-install.lua
+slate-install
+```
+
+Then reboot (`Ctrl+R`) or run `/slate/boot.lua`. The server must allow
+`raw.githubusercontent.com` in its HTTP whitelist. The installer removes itself
+before writing when a 1 MB computer needs the room.
+
+Alternatively, copy the `slate` folder and `startup.lua` into the computer's
+root through the world save folder
+`saves/<world>/computercraft/computer/<id>/`, a floppy disk, or another file
+method.
 
 ## Boot
 
