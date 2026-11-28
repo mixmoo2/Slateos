@@ -708,33 +708,36 @@ might need two passes on the top sheets and three on the bottom ones.
 It shows the layout and then saves which wired chest is which:
 
 ```
-        [ supplies ][ supplies ]   <- double chest
-                 |
+        [ stock ][ stock ]   <- double chest with paper + dye
+              |
         [ paper in ] [ printer ] [ dye in ]
                          |
-                   [ output ]
+                   [ results ]
                          |
                  [ computer + wired modem ]
 ```
 
-- **Supplies** is the double chest with plain paper, every dye and spares.
-- **Paper input** holds plain paper; **dye input** holds one stack of each
-  colour; **output** is where finished sheets go.
+- **Stock** is the double chest with plain paper, every dye and spares.
+- **Paper input** has a hopper under it aimed into the printer's paper tray
+  (the top side). **Dye input** has a hopper aimed into the printer's ink slot
+  (the back or a side). **Results** catches pages from the printer's output
+  tray (the front or bottom).
 - Put a wired modem on every chest and connect them to the computer. A double
   chest can appear as one 54-slot inventory or as two chest peripherals; the
   setup accepts both halves.
 - **Set up chests** scans the inventories and remembers the names. If the
-  names change after a reboot, run setup again.
+  names change after a reboot, run setup again. Results is required now.
 - **Stock check / refill** counts paper, dyes and printed pages, and can move
-  paper or dye from the supplies chest into the input chests.
-- **Print a painting** and **Print a poster** use the same multi-pass method
-  as the Printer: fresh paper for pass one, then the same printed sheet back
-  in the tray for each later colour. The app tells you which dye to load; it
-  cannot feed the printer because CC printers have no inventory for pipes.
+  one paper or one chosen dye from Stock into its input chest.
+- **Print a painting** and **Print a poster** do the whole job: for each pass
+  the app takes one paper (or the returned printed page) and one dye from
+  Stock, puts them into the input chests, waits for the hoppers to feed the
+  printer, prints, then takes the new page out of Results. A later colour pass
+  goes back to Paper input; the final sheet stays in Results.
 
-The app saves its chest setup in your RAID folder, so the next visit can go
-straight to printing. It also does not change chest counts when a pass uses
-paper or dye; restock the input chests afterwards.
+The app tracks the page it just printed, so other finished pages already in
+Results are left alone. The chest setup is saved in your RAID folder, so the
+next visit can go straight to printing.
 
 ## Calculator
 

@@ -1,10 +1,11 @@
--- Print Shop : build the complex printer, stock its chests, then print
--- paintings and posters in several colour passes.
+-- Print Shop : build the chest-fed printer, stock it, then print paintings
+-- and posters in several colour passes.
 --
--- The printer itself is a normal CC:Tweaked printer. The chests are inventory
--- peripherals on the same wired network. The app cannot put items into the
--- printer (Minecraft printers have no inventory), so it checks the stock and
--- tells you exactly what to load for each pass.
+-- The printer is a normal CC:Tweaked printer. Hoppers feed paper from the
+-- Paper input chest into the printer's paper tray, and dye from the Dye input
+-- chest into its ink slot. A hopper under the printer puts finished pages in
+-- the Results chest. The app moves the required paper, dye and pages between
+-- those chests for each pass, so the printer is never loaded by hand.
 local M = {
   name = "Print Shop",
   description = "build a chest-fed printer and print colour posters",
@@ -52,6 +53,12 @@ end
 local function isDyeItem(itemName)
   itemName = tostring(itemName or "")
   return DYE_ITEMS[itemName] or itemName:match("_dye$") ~= nil
+end
+
+local function isPrintedItem(itemName)
+  itemName = tostring(itemName or "")
+  return itemName == "computercraft:printed_page"
+    or itemName == "computercraft:printed_pages"
 end
 
 local function dyeAliases(colour)
@@ -140,8 +147,7 @@ local function scan(name)
           if matched then break end
         end
         if not matched then info.unknownDye = info.unknownDye + count end
-      elseif itemName == "computercraft:printed_page"
-        or itemName == "computercraft:printed_pages" then
+      elseif isPrintedItem(itemName) then
         info.printed = info.printed + count
       end
     end
@@ -197,6 +203,97 @@ local function allChestNames(roles)
     for _, name in ipairs(roleNames(roles, key)) do addUnique(out, seen, name) end
   end
   return out
+end
+
+local function itemList(name)
+  local wrapped = inventory(name)
+  if not wrapped then return nil, nil end
+  local ok, list = pcall(function() return wrapped.list() end)
+  if not ok or type(list) ~= "table" then return nil, wrapped end
+  return list, wrapped
+end
+
+local function findSlot(name, predicate)
+  local list = itemList(name)
+  if not list then return nil end
+  local slots = {}
+  for slot, item in pairs(list) do
+    if type(item) == "table" and predicate(item) then slots[#slots + 1] = slot end
+  end
+  table.sort(slots)
+  return slots[1]
+end
+
+local function countItem(name, predicate)
+  local list = itemList(name)
+  if not list then return 0 end
+  local count = 0
+  for _, item in pairs(list) do
+    if type(item) == "table" and predicate(item) then
+      count = count + (tonumber(item.count) or 0)
+    end
+  end
+  return count
+end
+
+local function moveOne(fromName, toName, slot)
+  if not fromName or not toName or fromName == toName or not slot then return 0 end
+  local source = inventory(fromName)
+  if not source or type(source.pushItems) ~= "function" then return 0 end
+  local ok, moved = pcall(function() return source.pushItems(toName, slot, 1) end)
+  if not ok then return 0, tostring(moved) end
+  return tonumber(moved) or 0
+end
+
+local function moveOneFromStock(roles, target, predicate)
+  for _, sourceName in ipairs(roleNames(roles, "supply")) do
+    local slot = findSlot(sourceName, predicate)
+    if slot then
+      local moved, why = moveOne(sourceName, target, slot)
+      if moved > 0 then return moved, sourceName end
+      return 0, why or ("could not move an item out of " .. sourceName)
+    end
+  end
+  return 0
+end
+
+local function isPaper(item)
+  return tostring(item.name or "") == "minecraft:paper"
+end
+
+local function isPrinted(item)
+  return isPrintedItem(item.name)
+end
+
+local function isDyeColour(colour)
+  return function(item)
+    local itemName = tostring(item.name or "")
+    for _, alias in ipairs(dyeAliases(colour)) do
+      if alias == itemName then return true end
+    end
+    return false
+  end
+end
+
+local function printedSlots(name)
+  local out, list = {}, itemList(name)
+  for slot, item in pairs(list or {}) do
+    if type(item) == "table" and isPrinted(item) then out[slot] = true end
+  end
+  return out
+end
+
+local function newPrintedSlot(name, before)
+  local list = itemList(name)
+  if not list then return nil end
+  local slots = {}
+  for slot, item in pairs(list) do
+    if type(item) == "table" and isPrinted(item) and not (before and before[slot]) then
+      slots[#slots + 1] = slot
+    end
+  end
+  table.sort(slots)
+  if slots[1] then return slots[1] end
 end
 
 local function printerName()
@@ -377,24 +474,25 @@ local function describeChest(name)
 end
 
 local function buildGuide(ui)
-  ui.report("Build the complex printer", {
-    { text = "The screenshots show a CC:Tweaked printer with four storage roles.", tone = "header" },
+  ui.report("Build the chest-fed printer", {
+    { text = "The chests hold the stock; hoppers feed the printer and return its pages.", tone = "header" },
     { text = "" },
-    { text = "        [ supplies ][ supplies ]   <- double chest", tone = "good" },
-    { text = "                 |" },
+    { text = "        [ stock ][ stock ]   <- double chest with paper + dye", tone = "good" },
+    { text = "              |" },
     { text = "        [ paper in ] [ printer ] [ dye in ]" },
     { text = "                         |" },
-    { text = "                   [ output ]" },
+    { text = "                   [ results ]" },
     { text = "                         |" },
     { text = "                 [ computer + wired modem ]" },
     { text = "" },
     { text = "1. Put the printer beside the computer, or attach a wired modem to both and cable them together.", tone = "plain" },
-    { text = "2. Put a wired modem on every chest, then cable all of the modems to the computer. A double chest may appear as one 54-slot inventory or as two chest peripherals; add both halves to Supplies if it lists two.", tone = "plain" },
-    { text = "3. Supplies is the double chest: plain paper and every dye you own, plus spares.", tone = "plain" },
-    { text = "4. Paper input holds plain paper. Dye input holds one stack of each colour. Output holds finished sheets.", tone = "plain" },
-    { text = "5. The app can count and move stock between chests, but it cannot feed the printer. Load the paper tray and ink slot yourself when the print pass asks.", tone = "plain" },
+    { text = "2. Put a wired modem on every chest and on the printer, then cable them to the computer.", tone = "plain" },
+    { text = "3. Put a hopper under Paper input pointing into the printer's paper tray (top side).", tone = "plain" },
+    { text = "4. Put a hopper under Dye input pointing into the printer's ink slot (back or side).", tone = "plain" },
+    { text = "5. Put a hopper under the printer's output tray pointing into Results.", tone = "plain" },
+    { text = "6. Stock is the double chest: plain paper and every dye you own, plus spares. Results keeps finished sheets.", tone = "plain" },
     { text = "" },
-    { text = "Multi-pass printing: the first pass uses a fresh sheet. Put the same printed sheet back in the paper tray for the next colour. The printer accepts a printed sheet again, so the colours build up on one page.", tone = "good" },
+    { text = "The app pulls one paper and one dye from Stock for a pass, then moves the printed sheet from Results back to Paper input for the next colour. The final sheet stays in Results. Keep the input chests small; do not preload every colour into Dye input.", tone = "good" },
     { text = "" },
     { text = "Run Setup chests after the build. It scans the wired inventories and saves which chest is which.", tone = "muted" },
   }, "Print Shop build guide")
@@ -443,8 +541,8 @@ local function setup(ctx, vfs, inventories, ui)
     local labels = {}
     for _, name in ipairs(names) do labels[#labels + 1] = describeChest(name) end
     labels[#labels + 1] = "Back"
-    local pick = ui.menu("Supplies chest (double chest)", labels,
-      "pick the chest for paper and dye stock")
+    local pick = ui.menu("Stock chest (double chest)", labels,
+      "pick the chest with paper and dye stock")
     if not pick or pick == #labels then return nil end
     local name = names[pick]
     used[name] = true
@@ -459,18 +557,19 @@ local function setup(ctx, vfs, inventories, ui)
     if second then supply[#supply + 1] = second end
   end
 
-  local paper = chooseOne("Paper input chest", "plain paper goes here")
+  local paper = chooseOne("Paper input chest", "hopper feeds the printer paper tray")
   if not paper then return nil end
-  local dye = chooseOne("Dye input chest", "one stack of each dye goes here")
+  local dye = chooseOne("Dye input chest", "hopper feeds the printer ink slot")
   if not dye then return nil end
-  local output = chooseOne("Output chest", "finished sheets go here (optional)", true)
+  local output = chooseOne("Results chest", "hopper from the printer output lands here")
+  if not output then return nil end
 
   local roles = { supply = supply, paper = paper, dye = dye, output = output }
   ui.report("Chest setup", {
-    { text = "Supplies: " .. table.concat(supply, ", "), tone = "plain" },
+    { text = "Stock: " .. table.concat(supply, ", "), tone = "plain" },
     { text = "Paper input: " .. paper, tone = "plain" },
     { text = "Dye input: " .. dye, tone = "plain" },
-    { text = output and ("Output: " .. output) or "Output: not assigned", tone = "plain" },
+    { text = "Results: " .. output, tone = "plain" },
     { text = "", tone = "plain" },
     { text = "The saved names must stay valid after a reboot.", tone = "muted" },
   }, "enter continues")
@@ -497,57 +596,54 @@ local function stockLines(roles, printer, printerLabel)
     { text = "  paper tray " .. tostring(level(printer, "getPaperLevel"))
       .. "   ink slot " .. tostring(level(printer, "getInkLevel")), tone = "plain" },
     { text = "" },
-    { text = "Supplies (double chest)", tone = "header" },
+    { text = "Stock (double chest)", tone = "header" },
     { text = "  paper " .. supply.paper .. "   dye " .. supply.dye
       .. "   slots used " .. supply.used .. "/" .. supply.slots, tone = "plain" },
     { text = "Paper input", tone = "header" },
     { text = "  paper " .. paper.paper .. "   slots used " .. paper.used .. "/" .. paper.slots, tone = "plain" },
     { text = "Dye input", tone = "header" },
     { text = "  " .. colourStockText(dye), tone = "plain" },
-    { text = "Output", tone = "header" },
+    { text = "Results", tone = "header" },
     { text = "  printed pages " .. output.printed .. "   slots used " .. output.used .. "/" .. output.slots, tone = "plain" },
   }
 end
 
 local function refill(ctx, roles, kind, ui)
-  local supplies = roleNames(roles, "supply")
   local target = kind == "paper" and roles.paper or roles.dye
   if not target then
     ui.message({ "No " .. kind .. " input chest is set up." })
     return
   end
 
-  local moved = 0
-  for _, sourceName in ipairs(supplies) do
-    if sourceName ~= target then
-      local source = inventory(sourceName)
-      if source then
-        local ok, list = pcall(function() return source.list() end)
-        if ok and type(list) == "table" then
-          for slot, item in pairs(list) do
-            if type(item) == "table" then
-              local itemName = tostring(item.name or "")
-              local wanted = kind == "paper" and itemName == "minecraft:paper"
-                or kind == "dye" and isDyeItem(itemName)
-              if wanted then
-                local movedOk, count = pcall(function()
-                  return source.pushItems(target, slot, tonumber(item.count) or 1)
-                end)
-                if movedOk then moved = moved + (tonumber(count) or 0) end
-              end
-            end
-          end
-        end
+  local moved, why
+  if kind == "paper" then
+    moved, why = moveOneFromStock(roles, target, isPaper)
+  else
+    local labels, colours = {}, {}
+    local stock = stockOf(roleNames(roles, "supply"))
+    for _, entry in ipairs(paintPalette()) do
+      local count = dyeCount(stock, entry.name)
+      if count > 0 then
+        colours[#colours + 1] = entry.name
+        labels[#labels + 1] = entry.name .. "  " .. count
       end
     end
+    if #labels == 0 then
+      ui.message({ "No dye in Stock.", "", "Put dye in the Stock chest first." })
+      return
+    end
+    labels[#labels + 1] = "Back"
+    local pick = ui.menu("Which dye?", labels, "one item goes to Dye input")
+    if not pick or pick == #labels then return end
+    moved, why = moveOneFromStock(roles, target, isDyeColour(colours[pick]))
   end
 
-  if moved > 0 then
-    ui.message({ string.format("Moved %d %s item(s) into the %s chest.", moved,
-      kind, kind), "", "The printer still has to be loaded by hand." })
+  if moved and moved > 0 then
+    ui.message({ string.format("Moved 1 %s item into the %s input chest.",
+      kind, kind), "", "The hopper will feed the printer when it needs it." })
   else
-    ui.message({ "Nothing moved.", "",
-      "The supplies chest is empty, the input chest is full, or they are the same chest." })
+    ui.message({ "Nothing moved.", "", tostring(why or
+      "The Stock chest is empty, the input chest is full, or they are the same chest.") })
   end
 end
 
@@ -555,11 +651,11 @@ local function stockMenu(ctx, roles, printer, printerLabel, ui)
   ui.report("Print Shop stock", stockLines(roles, printer, printerLabel),
     "up/down scroll   enter to continue")
   local choice = ui.menu("Stock actions", {
-    "Move paper from Supplies to Paper input",
-    "Move dye from Supplies to Dye input",
+    "Move one paper from Stock to Paper input",
+    "Move one dye from Stock to Dye input",
     "Show stock again",
     "Back",
-  }, "the app can move items between chests")
+  }, "the printer job does this automatically")
   if choice == 1 then refill(ctx, roles, "paper", ui)
   elseif choice == 2 then refill(ctx, roles, "dye", ui)
   elseif choice == 3 then stockMenu(ctx, roles, printer, printerLabel, ui)
@@ -575,36 +671,122 @@ local function waitForStart(ui)
   end
 end
 
-local function printPassScreen(ui, item, page, passIndex, pass, totalSheets, sheetIndex, paperStock, dyeStock)
-  local width, height = term.getSize()
+local function printProgress(ui, item, page, passIndex, pass, totalSheets, sheetIndex,
+    paperStock, dyeStock, status)
   ui.clear(colors.black)
   ui.header(string.format("Multi-pass   sheet %d/%d   pass %d/%d",
     sheetIndex, totalSheets, passIndex, #page.passes), item.label)
   ui.text(1, 3, "Ink colour: " .. dyeLabel(pass.name), colors.yellow, colors.black)
-  ui.text(1, 4, "Dye input: " .. tostring(dyeStock) .. "   Paper input: " .. tostring(paperStock),
-    colors.lightGray, colors.black)
-
-  if passIndex == 1 then
-    ui.text(1, 6, "1. Put one fresh sheet from Paper input in the printer tray.",
-      colors.white, colors.black)
-  else
-    ui.text(1, 6, "1. Put the SAME printed sheet back in the printer tray.",
-      colors.white, colors.black)
-  end
-  ui.text(1, 8, "2. Put " .. dyeLabel(pass.name) .. " dye in the ink slot.",
+  ui.text(1, 4, "Paper input: " .. tostring(paperStock)
+    .. "   Dye input: " .. tostring(dyeStock), colors.lightGray, colors.black)
+  ui.text(1, 6, passIndex == 1
+      and "Fresh sheet: taking paper from Stock."
+      or "Returning the printed sheet from Results for the next colour.",
     colors.white, colors.black)
-  ui.text(1, 9, "Use one stack of that colour.", colors.gray, colors.black)
-  ui.text(1, 11, "3. Press Enter to print this pass.", colors.white, colors.black)
+  ui.text(1, 8, "Taking " .. dyeLabel(pass.name) .. " dye from Stock.",
+    colors.white, colors.black)
+  ui.text(1, 10, tostring(status or "Feeding the printer through the input chests..."),
+    colors.gray, colors.black)
   if page.total > 1 then
-    ui.text(1, 13, string.format("Poster tile %d of %d (column %d, row %d).",
+    ui.text(1, 12, string.format("Poster tile %d of %d (column %d, row %d).",
       page.number, page.total, page.column, page.row), colors.gray, colors.black)
   end
-  ui.text(1, math.max(15, height - 4), "Paper and ink are checked by the printer when the pass starts.",
+  local height = select(2, term.getSize())
+  ui.text(1, math.max(14, height - 4),
+    "The app moves items; the hoppers feed the paper tray and ink slot.",
     colors.gray, colors.black)
-  ui.footer("enter prints this pass   q stops the job")
-  if width < 38 then
-    ui.text(1, 15, "Sheet " .. sheetIndex .. "/" .. totalSheets, colors.white, colors.black)
+  ui.footer("working...")
+end
+
+local function inkEmpty(printer)
+  local ink = level(printer, "getInkLevel")
+  if ink == "?" then return true end
+  return (tonumber(ink) or 0) == 0
+end
+
+local function waitForPrinter(printer)
+  local paper = level(printer, "getPaperLevel")
+  local ink = level(printer, "getInkLevel")
+  if paper == "?" and ink == "?" then
+    os.sleep(0.4)
+    return true
   end
+  for _ = 1, 50 do
+    paper = level(printer, "getPaperLevel")
+    ink = level(printer, "getInkLevel")
+    local paperReady = paper == "?" or (tonumber(paper) or 0) > 0
+    local inkReady = ink == "?" or (tonumber(ink) or 0) > 0
+    if paperReady and inkReady then return true end
+    os.sleep(0.1)
+  end
+  return nil, "The printer did not receive paper and dye. Check both input hoppers."
+end
+
+local function printerHasPaper(printer)
+  local paper = level(printer, "getPaperLevel")
+  if paper == "?" then return nil end
+  return (tonumber(paper) or 0) > 0
+end
+
+local function returnWrongDye(roles, colour)
+  local target = roleNames(roles, "supply")[1]
+  if not target then return true end
+  local list = itemList(roles.dye)
+  local matches = isDyeColour(colour)
+  for slot, item in pairs(list or {}) do
+    if type(item) == "table" and isDyeItem(item.name) and not matches(item) then
+      local moved = moveOne(roles.dye, target, slot)
+      if moved == 0 then
+        return nil, "Dye input contains " .. cleanName(item.name)
+          .. " and it could not be returned to Stock."
+      end
+    end
+  end
+  return true
+end
+
+local function preparePass(roles, printer, pass, passIndex)
+  if not roles.output then
+    return nil, "No Results chest is set up. Run Set up chests first."
+  end
+
+  -- The input hopper may already have taken the sheet from Paper input and
+  -- put it in the printer, so either place proves the printer has paper.
+  local paperInPrinter = printerHasPaper(printer)
+  if passIndex > 1 then
+    if countItem(roles.paper, isPrinted) == 0 and paperInPrinter ~= true then
+      return nil, "The printed sheet did not return to Paper input. Check the Results hopper."
+    end
+  elseif countItem(roles.paper, isPaper) == 0 and paperInPrinter ~= true then
+    local moved, why = moveOneFromStock(roles, roles.paper, isPaper)
+    if moved == 0 then
+      return nil, "No plain paper in Stock for a fresh sheet." .. (why and (" " .. why) or "")
+    end
+  end
+
+  if not inkEmpty(printer) then
+    return nil, "The printer still has ink in its slot. Pull it out so the next colour is clean."
+  end
+
+  local clean, cleanWhy = returnWrongDye(roles, pass.name)
+  if not clean then return nil, cleanWhy end
+  if countItem(roles.dye, isDyeColour(pass.name)) == 0 then
+    local moved, why = moveOneFromStock(roles, roles.dye, isDyeColour(pass.name))
+    if moved == 0 then
+      return nil, "No " .. dyeLabel(pass.name) .. " dye in Stock." .. (why and (" " .. why) or "")
+    end
+  end
+
+  return waitForPrinter(printer)
+end
+
+local function waitForOutput(roles, before)
+  for _ = 1, 50 do
+    local slot = newPrintedSlot(roles.output, before)
+    if slot then return slot end
+    os.sleep(0.1)
+  end
+  return nil, "The printed sheet did not reach Results. Check the output hopper."
 end
 
 local function printJob(ctx, paint, vfs, roles, ui, poster)
@@ -616,6 +798,12 @@ local function printJob(ctx, paint, vfs, roles, ui, poster)
   end
   if not roles then
     ui.message({ "No chest setup yet.", "", "Choose Set up chests first." })
+    return
+  end
+  if not roles.output then
+    ui.message({ "No Results chest is set up.", "",
+      "The printer needs a Results chest to return each pass.",
+      "Run Set up chests and assign one." })
     return
   end
 
@@ -643,12 +831,14 @@ local function printJob(ctx, paint, vfs, roles, ui, poster)
 
   local totalPasses, sheets = 0, 0
   local missing = {}
-  local seenColour = {}
+  local neededColour = {}
   for _, page in ipairs(pages) do
     if #page.passes > 0 then
       sheets = sheets + 1
       totalPasses = totalPasses + #page.passes
-      for _, pass in ipairs(page.passes) do seenColour[pass.name] = true end
+      for _, pass in ipairs(page.passes) do
+        neededColour[pass.name] = (neededColour[pass.name] or 0) + 1
+      end
     end
   end
   if totalPasses == 0 then
@@ -663,9 +853,14 @@ local function printJob(ctx, paint, vfs, roles, ui, poster)
     for _, name in ipairs(roleNames(roles, key)) do addUnique(allNames, seenName, name) end
   end
   local stock = stockOf(allNames)
+  if stock.paper < sheets then
+    missing[#missing + 1] = "paper " .. sheets .. " needed, " .. stock.paper .. " in stock"
+  end
   for _, entry in ipairs(paintPalette()) do
-    if seenColour[entry.name] and dyeCount(stock, entry.name) == 0 then
-      missing[#missing + 1] = entry.name
+    local needed = neededColour[entry.name] or 0
+    if needed > 0 and dyeCount(stock, entry.name) < needed then
+      missing[#missing + 1] = entry.name .. " dye " .. needed .. " needed, "
+        .. dyeCount(stock, entry.name) .. " in stock"
     end
   end
 
@@ -675,68 +870,82 @@ local function printJob(ctx, paint, vfs, roles, ui, poster)
     { text = poster and "Poster mode: each tile is one sheet." or "Painting mode.", tone = "muted" },
     { text = "" },
     { text = "Paper input: " .. stockOf(roleNames(roles, "paper")).paper
-      .. "   Supplies paper: " .. stockOf(roleNames(roles, "supply")).paper, tone = "plain" },
+      .. "   Stock paper: " .. stockOf(roleNames(roles, "supply")).paper, tone = "plain" },
     { text = "Dye input: " .. colourStockText(stockOf(roleNames(roles, "dye"))), tone = "plain" },
+    { text = "Results: " .. stockOf(roleNames(roles, "output")).printed .. " printed page(s)", tone = "plain" },
     { text = "Printer paper tray: " .. tostring(level(printer, "getPaperLevel"))
       .. "   ink slot: " .. tostring(level(printer, "getInkLevel")), tone = "plain" },
   }
   if #missing > 0 then
-    lines[#lines + 1] = { text = "Missing dye in the chest: " .. table.concat(missing, ", "), tone = "bad" }
-    lines[#lines + 1] = { text = "You can still print if the printer already has that colour loaded.", tone = "muted" }
+    lines[#lines + 1] = { text = "Missing from Stock: " .. table.concat(missing, ", "), tone = "bad" }
   end
   lines[#lines + 1] = { text = "", tone = "plain" }
-  lines[#lines + 1] = { text = "The first pass uses fresh paper. Later passes take the same printed sheet back.", tone = "good" }
+  lines[#lines + 1] = { text = "The app pulls one paper and one dye from Stock for each pass.", tone = "good" }
+  lines[#lines + 1] = { text = "After every colour it returns the page from Results to Paper input.", tone = "good" }
   ui.report("Ready to print", lines, "enter starts   q cancels")
-  local start = ui.menu("Start the job?", { "Start", "Back" }, "the app will guide every pass")
+  local start = ui.menu("Start the job?", { "Start", "Back" }, "the app feeds the printer for every pass")
   if start ~= 1 then return end
+
+  local function stopJob(why)
+    ui.clear(colors.black)
+    ui.header("Print Shop   job stopped", item.label)
+    ui.text(1, 3, tostring(why or "the job could not continue"), colors.red, colors.black)
+    ui.text(1, 5, "Check the Stock, input and Results chests, then run it again.",
+      colors.white, colors.black)
+    ui.text(1, math.max(8, select(2, term.getSize()) - 3),
+      "The app left the chests as they were at the failed pass.", colors.gray, colors.black)
+    ui.footer("enter returns")
+    waitForStart(ui)
+  end
 
   local sheetIndex = 0
   for _, page in ipairs(pages) do
     if #page.passes > 0 then
       sheetIndex = sheetIndex + 1
       for passIndex, pass in ipairs(page.passes) do
-        local dyeStock = stockOf(roleNames(roles, "dye")).dyeColours[pass.name] or 0
         local paperStock = stockOf(roleNames(roles, "paper")).paper
-        local done = false
-        while not done do
-          printPassScreen(ui, item, page, passIndex, pass, sheets, sheetIndex,
-            paperStock, dyeStock)
-          local key = waitForStart(ui)
-          if key == nil or key == ui.keys.q or key == ui.keys.escape then return end
-          if key == ui.keys.enter or key == ui.keys.y then
-            local printed, why = paint.printPass(printer, pass, {
-              title = string.format("%s  tile %d/%d  %s",
-                poster and (item.label .. "  poster") or item.label,
-                page.number, page.total, pass.name),
-            })
-            if printed and printed > 0 then
-              done = true
-            else
-              ui.clear(colors.black)
-              ui.header("Print Shop   nothing printed", item.label)
-              ui.text(1, 3, tostring(why or "out of paper or ink"), colors.red, colors.black)
-              ui.text(1, 5, "Load the tray or ink slot, then press Enter to retry.",
-                colors.white, colors.black)
-              ui.footer("enter retries   q stops")
-              local retry = waitForStart(ui)
-              if retry ~= ui.keys.enter and retry ~= ui.keys.y then return end
-            end
+        local dyeStock = stockOf(roleNames(roles, "dye")).dyeColours[pass.name] or 0
+        printProgress(ui, item, page, passIndex, pass, sheets, sheetIndex,
+          paperStock, dyeStock, "Taking the needed items from Stock...")
+        local ready, why = preparePass(roles, printer, pass, passIndex)
+        if not ready then stopJob(why); return end
+
+        paperStock = stockOf(roleNames(roles, "paper")).paper
+        dyeStock = stockOf(roleNames(roles, "dye")).dyeColours[pass.name] or 0
+        printProgress(ui, item, page, passIndex, pass, sheets, sheetIndex,
+          paperStock, dyeStock, "Feeding the printer, then printing...")
+
+        local before = printedSlots(roles.output)
+        local printed, printWhy = paint.printPass(printer, pass, {
+          title = string.format("%s  tile %d/%d  %s",
+            poster and (item.label .. "  poster") or item.label,
+            page.number, page.total, pass.name),
+        })
+        if not printed or printed == 0 then
+          stopJob(printWhy or "the printer did not print this pass")
+          return
+        end
+
+        local slot, outputWhy = waitForOutput(roles, before)
+        if not slot then stopJob(outputWhy); return end
+
+        if passIndex < #page.passes then
+          local moved, moveWhy = moveOne(roles.output, roles.paper, slot)
+          if moved == 0 then
+            stopJob("The printed sheet could not go back into Paper input."
+              .. (moveWhy and (" " .. moveWhy) or ""))
+            return
           end
         end
       end
 
       if sheetIndex < sheets then
-        ui.message({
-          string.format("Sheet %d of %d finished.", sheetIndex, sheets), "",
-          "Put the printed sheet in the Output chest.",
-          "The next sheet starts with fresh paper.",
-        })
-      else
-        ui.message({
-          string.format("Sheet %d of %d finished.", sheetIndex, sheets), "",
-          roles.output and "Put the finished sheet in the Output chest."
-            or "Take the finished sheet out of the printer tray.",
-        })
+        printProgress(ui, item, page, #page.passes, page.passes[#page.passes],
+          sheets, sheetIndex, stockOf(roleNames(roles, "paper")).paper,
+          stockOf(roleNames(roles, "dye")).dyeColours[page.passes[#page.passes].name] or 0,
+          string.format("Sheet %d/%d finished in Results. Next sheet starts fresh.",
+            sheetIndex, sheets))
+        os.sleep(0.5)
       end
     end
   end
@@ -744,8 +953,8 @@ local function printJob(ctx, paint, vfs, roles, ui, poster)
   ui.message({
     string.format("Colour job finished: %d sheet(s), %d pass(es).", sheets, totalPasses),
     "",
-    "Let the ink dry before hanging the poster.",
-    "The chest stock is not changed automatically; move the used paper and dye by hand.",
+    "Finished sheets are in Results.",
+    "The app took paper and dye from Stock and moved each page between passes.",
   })
 end
 

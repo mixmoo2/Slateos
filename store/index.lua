@@ -73,11 +73,11 @@ return {
     {
       id = "printshop",
       name = "Print Shop",
-      version = "1.0.0",
+      version = "1.1.0",
       description = "Build a chest-fed printer and print colour paintings and posters in passes.",
       file = "apps/printshop.lua",
-      size = 30134,
-      checksum = "8cfee4df74210dfd",
+      size = 36980,
+      checksum = "46236c23a453249d",
     },
   },
 }
