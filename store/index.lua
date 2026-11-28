@@ -75,11 +75,11 @@ return {
     {
       id = "printshop",
       name = "Print Shop",
-      version = "1.1.0",
+      version = "1.1.1",
       description = "Build a chest-fed printer and print colour paintings and posters in passes.",
-      file = "https://raw.githubusercontent.com/mixmoo2/Slateos/cf204ad/store/apps/printshop.lua",
-      size = 36980,
-      checksum = "46236c23a453249d",
+      file = "https://raw.githubusercontent.com/mixmoo2/Slateos/855567b/store/apps/printshop.lua",
+      size = 37734,
+      checksum = "c822b32fd5242f19",
     },
   },
 }
