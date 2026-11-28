@@ -34,5 +34,14 @@ return {
       size = 24656,
       checksum = "32eceacd514f36cd",
     },
+    {
+      id = "roulette",
+      name = "Roulette",
+      version = "1.0.0",
+      description = "Spin a European wheel with 1-4 touchscreen seats.",
+      file = "apps/roulette.lua",
+      size = 21603,
+      checksum = "f7a3eabae39e91c0",
+    },
   },
 }

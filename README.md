@@ -288,14 +288,18 @@ https://raw.githubusercontent.com/<owner>/<repo>/main/store/index.lua
 The ComputerCraft server must allow `raw.githubusercontent.com` in its HTTP
 whitelist. The catalogue is `store/index.lua`; each entry points at a file in
 `store/apps/`, optionally with a byte size and checksum. Example apps Clock,
-Dice and Blackjack are included. See [`store/README.md`](store/README.md) for the
-entry format and how to add one.
+Dice, Blackjack and Roulette are included. See [`store/README.md`](store/README.md)
+for the entry format and how to add one.
 
 Blackjack supports one player on the computer or a local table of up to four.
 Attach a monitor (a 3x3 monitor makes a good floor/table screen), choose the
 player count, and seat players around it. The table gives every player a
 separate card panel with touch HIT and STAND buttons; after a hand, NEXT and
 QUIT appear in the centre. The keyboard still works as a fallback.
+
+Roulette uses the same seats. Each player starts with 100 chips and can touch
+RED, BLACK, ODD, EVEN, LOW or HIGH for a 10-chip bet; the European wheel spins
+in the centre. The keyboard shortcuts are R/B/O/E/L/H.
 
 ## Console
 

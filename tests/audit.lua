@@ -1799,12 +1799,14 @@ local function auditStore()
 
   local catalogueText = hostFile("store/index.lua")
   local catalogue, catalogueErr = appstore.parseCatalog(catalogueText or "")
-  check(catalogue ~= nil and #catalogue.apps == 3,
+  check(catalogue ~= nil and #catalogue.apps == 4,
     "the GitHub store catalogue parses", catalogueErr)
   check(catalogue and catalogue.apps[1].id == "clock",
     "the catalogue lists the example apps")
   check(catalogue and catalogue.apps[3].id == "blackjack",
     "the catalogue lists Blackjack")
+  check(catalogue and catalogue.apps[4].id == "roulette",
+    "the catalogue lists Roulette")
   local blackjack = dofile("store/apps/blackjack.lua")
   check(blackjack.total({ { rank = "A" }, { rank = "K" } }) == 21,
     "Blackjack counts aces and face cards")
@@ -1812,6 +1814,11 @@ local function auditStore()
     "Blackjack recognises a natural")
   check(not blackjack.isBlackjack({ { rank = "A" }, { rank = "6" } }),
     "Blackjack does not treat every 21 as a natural")
+  local roulette = dofile("store/apps/roulette.lua")
+  check(roulette.colour(0) == "GREEN", "Roulette knows zero is green")
+  check(roulette.betWins(19, "red") and roulette.betWins(19, "high"),
+    "Roulette pays red and high")
+  check(not roulette.betWins(0, "red"), "Roulette loses outside bets on zero")
 
   local apps = ctx.applist(ctx)
   local hasStore = false
