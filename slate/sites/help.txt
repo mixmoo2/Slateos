@@ -1,0 +1,27 @@
+HOW THE SLATE WEB WORKS
+=======================
+
+No central server. Every computer with a modem can host, and every computer
+with a modem can browse. It all runs on modem channel 4242.
+
+A PAGE IS A PUBLIC FOLDER
+  users/<you>/public/ inside the RAID. Webhost asks which files in it to
+  put on the page before it starts, so the rest of the folder stays private.
+
+THE DIRECTORY
+  The Webviewer opens on the Slate Web Directory: every page that answered,
+  the computer serving it, and how many files it offers. Your own page is
+  always listed, marked (here), so you can browse without a modem.
+
+SERVICES
+  Some sites are programs rather than text:
+    [Slate Board]  rooms, posts, passwords, admin deletion
+    [Slate Mail]   mailboxes that chime your speakers
+    [Slate Drop]   upload and download files
+  Open one and the matching app starts, pointed at that server.
+
+DOWNLOADS AND COOKIES
+  Everything you save lands in /raid/users/<you>/downloads/<server>/.
+  Pages you visit leave a small cookie in /raid/users/<you>/cookies/.
+
+Share kindly. A page is a guest on somebody else's computer.

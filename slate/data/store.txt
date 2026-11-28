@@ -1,0 +1,4 @@
+# The address of the Slate OS Store catalogue on GitHub.
+# Replace CHANGE_ME with your GitHub user or organization name after publishing.
+# The Store app reads the first line that does not start with #.
+https://raw.githubusercontent.com/mixmoo2/Slateos/main/store/index.lua

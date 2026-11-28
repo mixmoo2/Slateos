@@ -1,0 +1,150 @@
+Slate OS - install and first check
+==================================
+
+A computer in ComputerCraft is not stored in the mod jar. The mod jar only
+contains CC: Tweaked's own ROM. Each computer's files live in its world save:
+
+  .minecraft/saves/<world>/computercraft/computer/<id>/
+
+Find <id> in game by typing   id   in the computer's shell. On a server use
+  <server>/world/computercraft/computer/<id>/
+On Windows .minecraft is usually  %appdata%\.minecraft
+On Linux it is usually        ~/.minecraft
+Modpacks keep it inside the instance folder, under saves/.
+
+Option A - one file (easiest)
+-----------------------------
+1. Download  slate-install.lua
+2. With the world OPEN: drag the file from your file browser onto the
+   ComputerCraft screen (Minecraft 1.16+). It lands in the computer's root.
+   With the world CLOSED: copy it into the computer folder above.
+3. In the computer run:      slate-install
+4. Then run:                 /slate/boot.lua
+   or just reboot (Ctrl+R) - the installer also writes /startup.lua.
+5. You can delete slate-install afterwards. On a 1 MB computer the installer
+   removes itself before writing when it needs the room; upload it again if
+   you ever need to reinstall.
+
+Option B - whole folder
+-----------------------
+1. Download slate-os.zip and extract it.
+2. Quit to the title screen first (so the game does not overwrite the files).
+3. Copy  startup.lua  and the  slate  folder into the computer folder above.
+4. Load the world and press Ctrl+R in the computer, or run /slate/boot.lua.
+
+What you need in game
+---------------------
+- An advanced computer (colour helps the report).
+- Disk drives with floppy disks in them, if you want the RAID pool. The boot
+  check will warn in red until a pool exists, and will offer the Disks app so
+  you can press F and format the inserted disks.
+- Optional: monitor, speaker, printer. The check lists each one in yellow and
+  says which app uses it. A modem is listed in yellow too: it puts this
+  computer on the Slate Web.
+
+First boot
+----------
+Read the report (arrows, PgUp/PgDn or the mouse wheel scroll, Enter continues),
+then create the administrator account. Leave the password empty for no password. Accounts are
+stored in the RAID as users/<name>.user.
+
+After signing in, pick a session: Desktop (GUI) for windows, a taskbar, desktop
+shortcuts and a start menu, or Shell (text) for the full screen menu. Desktop
+mode and Shell mode switch between them without signing out; Switch user goes
+back to the sign in screen. The Console and Settings apps work in both;
+Settings keeps its own options for each account in the RAID, and its Redraw
+desktop button repaints the screen straight away.
+
+The Store downloads apps from GitHub. After publishing the repository, set the
+catalogue URL in /slate/data/store.txt and allow raw.githubusercontent.com in
+the server's ComputerCraft HTTP whitelist. Installed apps land in
+/raid/users/<you>/apps and appear in the normal app menu; uninstalling removes
+only that user copy.
+
+Windows have [x] close, [-] minimise and [+] maximise buttons in the title
+bar (F10 / F8 / F12 do the same), and menus take clicks and the mouse wheel.
+Any file prompt accepts /raid/users/<you>/file.txt paths.
+
+The web: put files in /raid/users/<you>/public/, open Webhost, tick the files
+that go on the page, and it serves them. Then open Webviewer on any computer
+with a modem: its Slate Web Directory lists every page online and the computer
+serving it, so you can pick a page and view or download its files. Webhost
+also has "Add the starter pages", which copies the three ready-made pages
+that come with Slate OS into your public folder. Downloads go to
+/raid/users/<you>/downloads/<server>/, and page cookies are kept in
+/raid/users/<you>/cookies/ (the directory's Cookies entry lists them).
+
+Web apps: Slate Board (rooms with optional passwords, and an admin password
+for deleting rooms and posts), Slate Mail (a mail server plus an inbox that
+chimes your speakers on new mail) and Slate Drop (upload and download files
+up to 8 KiB). Run Slate Server on one computer to host the page and all three
+services from a single window - B, M and D switch the services, K sets the
+board admin password. Minimising it keeps it serving. The Webviewer lists each
+hosted service with a [Board]/[Mail]/[Drop] tag, including services this same
+computer is hosting, and opening one starts the app pointed at that server.
+
+Jukebox plays note block songs on attached speakers. Put .nbs songs (or .nbt
+songs/structure exports) in /raid/users/<you>/music or /raid/shared/music, or
+use the Jukebox menu to import a file or write one in its composer. The host
+apps make a service PIN when a modem is attached and show it on screen; press
+L on the host to change it, and visitors are asked for it once.
+
+Paint draws 25x21 character pictures in 16 colours - one printer page. Every
+action has a button under the canvas (TOOL, INK, BRUSH, FILL, TEXT, UNDO,
+SAVE, OPEN, SHARE, PRINT); arrows move, Space draws or drag with the mouse,
+and TEXT types labels onto the picture. Fill is a bucket for closed areas and
+"filled rectangle" is in the tool menu. The brush row also has a full-block
+brush (solid cells) and dark/medium/light shades, shown as B/D/M/L. S saves to
+/raid/users/<you>/paintings/ (a plain name is kept in that folder), G shares a
+copy in /raid/shared/paintings/ so every account can open and print it, and P
+prints or previews. Paint's More menu (M, or right click) has
+selection copy/cut/paste, saved stamps, canvas sizes (Compact 13x6, Paper
+25x21, Poster 50x42, current Screen, custom), fill patterns, a grid and mirror
+toggle, templates, .txt/.lua export and a live monitor preview. Screen size
+uses the whole window, so a desktop painting can be much bigger than paper;
+printing tiles it across pages.
+
+The Printer app prints notes, text files and .paint paintings (it lists
+paintings in the RAID and any on the computer itself), with copies, posters,
+a print queue and a booklet mode. Paper takes one ink colour at a time, so
+"Print in colour (multi-pass)" prints one pass per colour: put a fresh sheet
+in, print the lightest colour, then put the same sheet back with the next dye
+for each pass, finishing with the darkest. Press Enter on the ready screen to
+start. Each pass writes only its own cells, so earlier colours stay on the
+sheet; reinsert the printed page, do not use a fresh one. Posters work too:
+each tile is its own sheet, gets only the colours used on that tile, then the
+next tile starts on a fresh sheet. There is also a shade mode when you only
+want to use black ink.
+
+The Animator app plays films made from Paint frames (.paintanim) on the
+computer or a monitor, builds a film by picking paintings, sets its speed and
+shares it in /raid/shared/animations/. Monitor board's A key turns the status
+screen into an art slideshow of every painting on the server. Settings can use
+a painting as the desktop wallpaper. Paintings can be attached to Mail and
+Board posts, and Web pages show .paint files as coloured art.
+
+MP3/MP4 to .nbt: on a PC with Python 3 and ffmpeg, run
+  python3 tools/mp3-to-nbt.py song.mp3 song.nbt
+then copy song.nbt into your music folder and pick it in Jukebox. WAV works
+without ffmpeg. Dense mixes become an approximation; melodies work best.
+
+The Calculator is for building maths: DEC, HEX, BIN and base 64 (stacks),
+stack/shulker/chest counts, redstone signal strength, and F3 (or the P button)
+opens a circle screen: arrows resize it, Enter types a size, and the outline
+and fill counts are in the footer.
+
+If the computer loses its programs after being broken, it got a new ID. In
+game run   label set slate   so the computer keeps its ID and its files.
+
+Testing outside Minecraft (optional, needs Lua 5.1+ on your PC)
+---------------------------------------------------------------
+  lua tests/run.lua
+
+Files in this package
+---------------------
+  startup.lua        boot script, runs /slate/boot.lua
+  slate/             the operating system
+  slate-install.lua  single-file installer that writes the above
+  tools/             mp3-to-nbt.py, the PC-side audio converter
+  tests/             logic tests with a mock CC filesystem
+  README.md          full documentation

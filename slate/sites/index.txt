@@ -1,0 +1,21 @@
+SLATE HOME
+==========
+
+Welcome to the Slate Web. This page came with Slate OS, and it is yours now:
+edit it in the Editor, or write a new page and tick that one in Webhost.
+
+WHAT IS ON THE WEB
+  Slate Board   message rooms, open or locked with a password
+  Slate Mail    mail to any account, with a chime on new mail
+  Slate Drop    swap files between computers
+  Pages         any text or Lua file in a public folder
+
+HOW TO FIND THEM
+  Open Slate Board, Slate Mail or Slate Drop and connect to a server.
+  The Webviewer directory lists them with a [tag] and the computer
+  that is serving them, so you always know where a site lives.
+
+GOOD MANNERS
+  Keep pages small: 8 KiB per file.
+  Lock a room if it is for friends only.
+  Say who you are when you post; nobody can check names on the web.

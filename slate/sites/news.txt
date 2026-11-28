@@ -1,0 +1,20 @@
+THE SLATE TIMES
+===============
+
+A page that came with the system, for a server that needs some news.
+
+THIS WEEK
+  - A first message board opened on computer 12. Rooms are already locked.
+  - Someone shipped a redstone timer through Slate Drop. It works.
+  - The calculator now does base 64, so stack maths takes one line.
+
+LETTERS
+  "I found the Webviewer in the start menu and read a page from the
+   other side of the base. Mouse wheel scrolling, lovely."
+                                         - a builder, probably
+
+CLASSIFIEDS
+  Wanted: a room with a password that nobody forgets.
+  For sale: one double chest of cobble. Price: one double chest.
+
+Write your own news in the Editor and tick this file in Webhost.
