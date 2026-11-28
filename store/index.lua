@@ -43,5 +43,14 @@ return {
       size = 21603,
       checksum = "f7a3eabae39e91c0",
     },
+    {
+      id = "poker",
+      name = "Poker",
+      version = "1.0.0",
+      description = "Online 5-card draw and 7-card stud over Slate Web.",
+      file = "apps/poker.lua",
+      size = 29094,
+      checksum = "5a909b888aaee6f6",
+    },
   },
 }

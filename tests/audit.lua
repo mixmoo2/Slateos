@@ -1799,7 +1799,7 @@ local function auditStore()
 
   local catalogueText = hostFile("store/index.lua")
   local catalogue, catalogueErr = appstore.parseCatalog(catalogueText or "")
-  check(catalogue ~= nil and #catalogue.apps == 4,
+  check(catalogue ~= nil and #catalogue.apps == 5,
     "the GitHub store catalogue parses", catalogueErr)
   check(catalogue and catalogue.apps[1].id == "clock",
     "the catalogue lists the example apps")
@@ -1807,6 +1807,8 @@ local function auditStore()
     "the catalogue lists Blackjack")
   check(catalogue and catalogue.apps[4].id == "roulette",
     "the catalogue lists Roulette")
+  check(catalogue and catalogue.apps[5].id == "poker",
+    "the catalogue lists online Poker")
   local blackjack = dofile("store/apps/blackjack.lua")
   check(blackjack.total({ { rank = "A" }, { rank = "K" } }) == 21,
     "Blackjack counts aces and face cards")
@@ -1819,6 +1821,18 @@ local function auditStore()
   check(roulette.betWins(19, "red") and roulette.betWins(19, "high"),
     "Roulette pays red and high")
   check(not roulette.betWins(0, "red"), "Roulette loses outside bets on zero")
+  local poker = dofile("store/apps/poker.lua")
+  local function card(rank, suit) return { rank = rank, suit = suit } end
+  local straightFlush = poker.evaluate5({
+    card("10", "S"), card("J", "S"), card("Q", "S"), card("K", "S"), card("A", "S") })
+  check(straightFlush.category == 8, "Poker ranks a straight flush")
+  local fullHouse = poker.evaluate5({
+    card("K", "S"), card("K", "H"), card("K", "D"), card("4", "C"), card("4", "S") })
+  check(fullHouse.category == 6, "Poker ranks a full house")
+  local seven = poker.bestHand({
+    card("A", "S"), card("K", "S"), card("Q", "S"), card("J", "S"),
+    card("10", "S"), card("2", "H"), card("3", "D") })
+  check(seven.category == 8, "Poker picks the best five of seven")
 
   local apps = ctx.applist(ctx)
   local hasStore = false
