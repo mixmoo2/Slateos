@@ -31,7 +31,7 @@ return {
       name = "Clock",                  -- shown in the Store
       version = "1.0.0",
       description = "A large clock.",
-      file = "apps/clock.lua",         -- relative to this folder
+      file = "apps/clock.lua",         -- relative to this folder, or a full URL
       size = 1041,                     -- optional byte check
       checksum = "2cecd852f9b57bbc",   -- optional util.checksum check
     },
@@ -45,6 +45,11 @@ Adding an app:
 2. Add an entry to `index.lua`.
 3. Set `size` and `checksum` (use `util.checksum(source)`), or omit both.
 4. Commit and push the `store/` folder.
+
+The current entries use full commit-pinned URLs. That keeps a GitHub raw CDN
+cache from serving an older app file under a newer catalogue size/checksum.
+When an app changes, update the commit in its URL along with its size and
+checksum.
 
 Downloaded apps are written to `/raid/users/<account>/apps/<id>.lua`. The app
 list reads that folder through the virtual filesystem, so an installed app

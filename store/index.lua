@@ -1,7 +1,9 @@
 -- Slate OS Store catalogue.
 --
--- This file is fetched by the Store app. Keep file paths relative to this
--- folder, and update size/checksum whenever an app changes.
+-- This file is fetched by the Store app. File paths may be relative to this
+-- folder or full URLs. Update size/checksum whenever an app changes.
+-- The app URLs below are pinned to an immutable commit so a cached copy of an
+-- older file cannot be paired with a newer catalogue entry.
 return {
   format = 1,
   name = "Slate OS Store",
