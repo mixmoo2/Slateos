@@ -242,7 +242,7 @@ local function showdown(game)
   for _, player in ipairs(winners) do game.winner[#game.winner + 1] = player.name end
   game.winningHand = best.name
   game.message = table.concat(game.winner, ", ") .. " win with " .. best.name
-    .. " - pot " .. tostring(game.pot)
+    .. " - pot D" .. tostring(game.pot)
   game.pot = 0
   game.current = nil
 end
@@ -347,7 +347,7 @@ local function startRound(game)
   end
   if activeCount(game) < 2 then
     game.phase = "over"
-    game.message = "Not enough players with chips."
+    game.message = "Not enough players with diamonds."
     return
   end
   game.deck = newDeck()
@@ -437,7 +437,7 @@ function M.betAction(game, token, kind)
     game.message = player.name .. " calls " .. tostring(pay)
   elseif kind == "raise" then
     local needed = toCall + RAISE
-    if player.chips < needed then return nil, "not enough chips to raise" end
+    if player.chips < needed then return nil, "not enough diamonds to raise" end
     player.chips = player.chips - needed
     player.bet = player.bet + needed
     game.bet = game.bet + RAISE
@@ -586,12 +586,12 @@ local function drawGame(ui, view, token, selection, localMode)
   ui.clear(C.green or C.black)
   ui.bar(1, " POKER   " .. (view.mode == "stud" and "7-CARD STUD" or "5-CARD DRAW"),
     C.yellow, C.black)
-  ui.text(2, 2, "Pot " .. tostring(view.pot) .. "   Round " .. tostring(view.round)
+  ui.text(2, 2, "Pot D" .. tostring(view.pot) .. "   Round " .. tostring(view.round)
     .. "   " .. tostring(view.message or ""), C.white, C.green)
   local row = 4
   for index, player in ipairs(view.players or {}) do
     local active = view.current == index
-    local line = string.format("%s %-14s %4d chips  %s", active and ">" or " ",
+    local line = string.format("%s %-14s  D%-4d %s", active and ">" or " ",
       player.name, player.chips, player.folded and "folded" or "")
     ui.fill(1, row, width, " " .. line, active and C.black or C.white,
       active and C.yellow or C.green)
@@ -671,8 +671,8 @@ local function hostLobby(ui, web, game, ctx)
     ui.bar(1, " POKER LOBBY   " .. (game.mode == "stud" and "7-CARD STUD" or "5-CARD DRAW"),
       C.yellow, C.black)
     ui.text(2, 3, "Host: " .. tostring(ctx.account and ctx.account.name or "?"), C.white, C.green)
-    ui.text(2, 4, "Players " .. tostring(#game.players) .. "/" .. tostring(game.maxPlayers),
-      C.lightGray, C.green)
+    ui.text(2, 4, "Players " .. tostring(#game.players) .. "/" .. tostring(game.maxPlayers)
+      .. "   100 diamonds each", C.lightGray, C.green)
     for index, player in ipairs(game.players) do
       ui.text(2, 5 + index, index .. ". " .. player.name, C.white, C.green)
     end
@@ -818,11 +818,12 @@ end
 function M.run(ctx)
   local ui, util = ctx.ui, ctx.util
   local web = dofile(ctx.root .. "/lib/web.lua")(ctx, util)
-  if web.available() == 0 then
+  -- available() only counts modems after open() has scanned for them. Opening
+  -- first is what actually detects an attached modem.
+  if web.open() == 0 then
     ui.message({ "Poker is online-only.", "", "Attach a modem to use the in-game Slate Web." }, "Poker")
     return
   end
-  web.open()
 
   local choice = ui.menu("Poker", { "Host a table", "Join a table", "Quit" },
     "enter choose   q back")

@@ -269,8 +269,9 @@ Clicking in the text moves the cursor there.
 ## App Store
 
 **Store** is a normal app in both modes. It reads a catalogue hosted on GitHub,
-lists every app with its installed state, and installs or removes it in one
-step. The main OS is the repository root; the catalogue is the separate
+lists every app with its installed state, and installs, updates or removes it
+in one step. Installed apps get an **Update** action, and **Update installed
+apps** refreshes every installed app at once. The main OS is the repository root; the catalogue is the separate
 `store/` folder beside it, so adding an app does not rebuild the OS.
 
 Downloaded apps are written to `/raid/users/<you>/apps/<id>.lua`. The app list
@@ -293,21 +294,24 @@ Dice, Blackjack, Roulette, Poker, Battleship and Chess are included. See
 
 Blackjack supports one player on the computer or a local table of up to four.
 Attach a monitor (a 3x3 monitor makes a good floor/table screen), choose the
-player count, and seat players around it. The table gives every player a
-separate card panel with touch HIT and STAND buttons; after a hand, NEXT and
-QUIT appear in the centre. The keyboard still works as a fallback.
+player count, and seat players around it. The seats are the Minecraft cardinal
+sides: north, east, south and west, and the cards sit on the side nearest each
+player. Right-click the **monitor itself** for HIT and STAND; the monitor is
+the touch surface, not the seat panels. After a hand, NEXT and QUIT appear in
+the centre. Each seat puts 10 diamonds in the pot and starts with 100.
 
-Roulette uses the same seats. Each player starts with 100 chips and can touch
-RED, BLACK, ODD, EVEN, LOW or HIGH for a 10-chip bet; the European wheel spins
-in the centre. The keyboard shortcuts are R/B/O/E/L/H.
+Roulette uses the same cardinal seats. Each player starts with 100 diamonds and
+can touch RED, BLACK, ODD, EVEN, LOW or HIGH for a 10-diamond bet. The number
+strip turns during the spin and stops on the result; the keyboard shortcuts
+are R/B/O/E/L/H.
 
 Poker is online over the in-game Slate Web, not the real internet. Attach a
 modem, open Poker on the host computer and choose **Host a table**; the host
 keeps the table running. Other computers with modems open Poker, choose **Join
 a table**, and pick the host. The host can start with 2-4 players. Both 5-card
-draw and 7-card stud use hidden hands, antes, fixed 5-chip raises and a shared
-pot. Players need a Slate account on each computer and a modem; nothing goes
-out to the internet.
+draw and 7-card stud use hidden hands, antes, fixed 5-diamond raises and a
+shared pot. Players need a Slate account on each computer and a modem; nothing
+goes out to the internet.
 
 Battleship also runs over the in-game Slate Web. One computer hosts and the
 other joins; the host keeps the fleets secret and resolves each shot. Aim with

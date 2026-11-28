@@ -651,11 +651,10 @@ end
 function M.run(ctx)
   local ui, util = ctx.ui, ctx.util
   local web = dofile(ctx.root .. "/lib/web.lua")(ctx, util)
-  if web.available() == 0 then
+  if web.open() == 0 then
     ui.message({ "Chess is online-only.", "", "Attach a modem to use the in-game Slate Web." }, "Chess")
     return
   end
-  web.open()
   local choice = ui.menu("Chess", { "Host a game", "Join a game", "Quit" }, "enter choose   q back")
   if choice == 1 then
     local initial = initialState()

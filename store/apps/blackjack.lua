@@ -14,6 +14,9 @@ local SUITS = {
   { key = "D", red = true },
   { key = "C", red = false },
 }
+local STAKE = 10
+local START_DIAMONDS = 100
+local DIRECTIONS = { "N", "E", "S", "W" }
 
 local function addCard(hand, card)
   hand[#hand + 1] = card
@@ -72,32 +75,41 @@ local function resolve(game)
   local dealerTotal = total(game.dealer.hand)
   local dealerBlackjack = isBlackjack(game.dealer.hand)
   for _, player in ipairs(game.players) do
-    local playerTotal = total(player.hand)
-    local playerBlackjack = isBlackjack(player.hand)
-    local result
-    if playerTotal > 21 then
-      result = "BUST"
-      player.losses = player.losses + 1
-    elseif playerBlackjack and dealerBlackjack then
-      result = "PUSH"
-      player.pushes = player.pushes + 1
-    elseif playerBlackjack then
-      result = "BLACKJACK"
-      player.wins = player.wins + 1
-    elseif dealerBlackjack then
-      result = "LOSS"
-      player.losses = player.losses + 1
-    elseif dealerTotal > 21 or playerTotal > dealerTotal then
-      result = "WIN"
-      player.wins = player.wins + 1
-    elseif playerTotal == dealerTotal then
-      result = "PUSH"
-      player.pushes = player.pushes + 1
-    else
-      result = "LOSS"
-      player.losses = player.losses + 1
+    if not player.out then
+      local playerTotal = total(player.hand)
+      local playerBlackjack = isBlackjack(player.hand)
+      local result
+      if playerTotal > 21 then
+        result = "BUST"
+        player.losses = player.losses + 1
+      elseif playerBlackjack and dealerBlackjack then
+        result = "PUSH"
+        player.pushes = player.pushes + 1
+      elseif playerBlackjack then
+        result = "BLACKJACK"
+        player.wins = player.wins + 1
+      elseif dealerBlackjack then
+        result = "LOSS"
+        player.losses = player.losses + 1
+      elseif dealerTotal > 21 or playerTotal > dealerTotal then
+        result = "WIN"
+        player.wins = player.wins + 1
+      elseif playerTotal == dealerTotal then
+        result = "PUSH"
+        player.pushes = player.pushes + 1
+      else
+        result = "LOSS"
+        player.losses = player.losses + 1
+      end
+      player.result = result
+      if result == "PUSH" then
+        player.bankroll = player.bankroll + STAKE
+      elseif result == "WIN" then
+        player.bankroll = player.bankroll + STAKE * 2
+      elseif result == "BLACKJACK" then
+        player.bankroll = player.bankroll + math.floor(STAKE * 2.5)
+      end
     end
-    player.result = result
   end
   game.phase = "result"
   game.current = nil
@@ -117,7 +129,7 @@ local function advance(game, from)
   if game.phase ~= "play" then return end
   for index = from or 1, #game.players do
     local player = game.players[index]
-    if not player.done and not isBlackjack(player.hand) then
+    if not player.out and not player.done and not isBlackjack(player.hand) then
       game.current = index
       game.message = player.name .. "'s turn - H hit, S stand"
       return
@@ -130,23 +142,37 @@ end
 
 local function newRound(game)
   if #game.deck < 20 then game.deck = shuffle(newDeck()) end
+  local any = false
   for _, player in ipairs(game.players) do
     player.hand = {}
     player.done = false
     player.result = nil
+    player.out = (player.bankroll or 0) < STAKE
+    if not player.out then
+      player.bankroll = player.bankroll - STAKE
+      any = true
+    end
+  end
+  -- A table with no diamonds left gets a fresh 100-diamond buy-in, so nobody
+  -- is stuck staring at an empty table.
+  if not any then
+    for _, player in ipairs(game.players) do
+      player.bankroll = START_DIAMONDS - STAKE
+      player.out = false
+    end
   end
   game.dealer = { hand = {}, hidden = true }
   for _ = 1, 2 do
     for _, player in ipairs(game.players) do
-      addCard(player.hand, drawCard(game))
+      if not player.out then addCard(player.hand, drawCard(game)) end
     end
     addCard(game.dealer.hand, drawCard(game))
   end
   game.round = game.round + 1
   game.phase = "play"
-  game.message = "Dealing..."
+  game.message = "Dealing - each seat has " .. tostring(STAKE) .. " diamonds in the pot."
   for _, player in ipairs(game.players) do
-    if isBlackjack(player.hand) then player.done = true end
+    if not player.out and isBlackjack(player.hand) then player.done = true end
   end
   advance(game, 1)
 end
@@ -170,6 +196,8 @@ function M.newGame(count)
       wins = 0,
       losses = 0,
       pushes = 0,
+      bankroll = START_DIAMONDS,
+      out = false,
       done = false,
       result = nil,
     }
@@ -379,8 +407,9 @@ local function drawComputer(game, monitorName)
   term.setBackgroundColor(C.green or C.black)
   term.clear()
   bar(term, 1, width, " BLACKJACK", C.yellow, C.black)
-  fill(term, 1, 2, width, " DEALER STANDS ON 17   ROUND " .. tostring(game.round)
-    .. "   " .. tableLabel, C.lightGray, C.green)
+  fill(term, 1, 2, width, " DEALER STANDS ON 17   BET " .. tostring(STAKE)
+    .. " DIAMONDS   ROUND " .. tostring(game.round) .. "   " .. tableLabel,
+    C.lightGray, C.green)
 
   put(term, 2, 3, "DEALER", C.yellow, C.green)
   put(term, math.max(1, width - 11), 3, "TOTAL " .. dealerTotalText(game), C.lightGray, C.green)
@@ -401,7 +430,8 @@ local function drawComputer(game, monitorName)
   local label = #game.players == 1 and "YOU"
     or (player.name .. " OF " .. tostring(#game.players) .. " PLAYERS")
   put(term, 2, playerY, label, C.yellow, C.green)
-  put(term, math.max(1, width - 11), playerY, "TOTAL " .. tostring(total(player.hand)),
+  put(term, math.max(1, width - 18), playerY,
+    "TOTAL " .. tostring(total(player.hand)) .. "  D" .. tostring(player.bankroll),
     C.lightGray, C.green)
   drawHand(term, 2, playerY + 1, player.hand, false, small, width - 3)
 
@@ -415,15 +445,15 @@ local function drawComputer(game, monitorName)
       C.lightGray, C.green)
   else
     fill(term, 1, infoY, width, string.format(
-      " WINS %d   LOSSES %d   PUSHES %d",
-      player.wins, player.losses, player.pushes), C.lightGray, C.green)
+      " DIAMONDS %d   WINS %d   LOSSES %d   PUSHES %d",
+      player.bankroll, player.wins, player.losses, player.pushes), C.lightGray, C.green)
   end
 
   local footer
   if monitorName then
     footer = game.phase == "result"
-      and "TOUCH TABLE: NEXT/QUIT OR SPACE/Q"
-      or "TOUCH YOUR SEAT OR H HIT / S STAND"
+      and "TOUCH MONITOR: NEXT/QUIT OR SPACE/Q"
+      or "TOUCH MONITOR OR H HIT / S STAND"
   else
     footer = game.phase == "result"
       and "SPACE/ENTER NEXT ROUND   Q QUIT"
@@ -445,8 +475,8 @@ local function drawMonitorLines(game, monitor, width, height, targets)
     if row >= height then break end
     local active = game.phase == "play" and game.current == index
     local displayName = player.name == ("P" .. index) and "" or player.name
-    local line = string.format(" %sP%d %-4s %3d", active and ">" or " ", index,
-      displayName, total(player.hand))
+    local line = string.format(" %sP%d %-4s %3d D%d", active and ">" or " ", index,
+      displayName, total(player.hand), player.bankroll or 0)
     if player.result then line = line .. " " .. player.result end
     fill(monitor, 1, row, math.max(1, tokenX - 1), line,
       active and C.black or C.white, active and C.yellow or C.green)
@@ -472,11 +502,14 @@ end
 local function drawSeatPanel(monitor, x, y, width, height, player, index, active, targets)
   drawBox(monitor, x, y, width, height, active and C.yellow or C.gray, C.green)
   local displayName = player.name == ("P" .. index) and "" or (" " .. player.name)
-  local label = (active and "> " or "  ") .. "P" .. index .. displayName
+  local direction = (#game.players == 1) and "S" or (DIRECTIONS[index] or "?")
+  local label = (active and "> " or "  ") .. "P" .. index .. " "
+    .. direction .. displayName
   fill(monitor, x + 1, y + 1, width - 2, label,
     active and C.yellow or C.white, C.green)
-  local totalLabel = width >= 24 and ("TOTAL " .. tostring(total(player.hand)))
-    or ("T" .. tostring(total(player.hand)))
+  local totalLabel = width >= 24
+    and ("T" .. tostring(total(player.hand)) .. "  D" .. tostring(player.bankroll or 0))
+    or ("T" .. tostring(total(player.hand)) .. " D" .. tostring(player.bankroll or 0))
   put(monitor, x + math.max(1, width - #totalLabel - 1), y + 1,
     totalLabel, C.lightGray, C.green)
   drawTokens(monitor, x + 1, y + 2, player.hand, false, width - 2)
@@ -485,6 +518,8 @@ local function drawSeatPanel(monitor, x, y, width, height, player, index, active
   if active then
     drawButton(monitor, x + 1, buttonY, "HIT", "hit", index, targets)
     drawButton(monitor, x + 7, buttonY, "STAND", "stand", index, targets)
+  elseif player.out then
+    put(monitor, x + 1, buttonY, "OUT OF DIAMONDS", C.red, C.green)
   elseif player.result then
     put(monitor, x + 1, buttonY, player.result, resultColour(player.result), C.green)
   else
@@ -495,7 +530,7 @@ end
 local function drawMonitorTable(game, monitor, width, height, targets)
   monitor.setBackgroundColor(C.green or C.black)
   monitor.clear()
-  bar(monitor, 1, width, " BLACKJACK   TOUCH YOUR SEAT", C.yellow, C.black)
+  bar(monitor, 1, width, " BLACKJACK   TOUCH MONITOR", C.yellow, C.black)
 
   local topWidth = math.min(30, width - 2)
   local topX = math.floor((width - topWidth) / 2) + 1
@@ -506,11 +541,10 @@ local function drawMonitorTable(game, monitor, width, height, targets)
   local left = { x = 1, y = 7, w = sideWidth, h = sideHeight }
   local right = { x = width - sideWidth + 1, y = 7, w = sideWidth, h = sideHeight }
   local count = #game.players
-  local positions
-  if count == 1 then positions = { bottom }
-  elseif count == 2 then positions = { top, bottom }
-  elseif count == 3 then positions = { top, right, bottom }
-  else positions = { top, right, bottom, left } end
+  -- Every seat is a Minecraft direction around the monitor: north, east,
+  -- south and west. The cards sit on the side nearest that player.
+  local positions = { top, right, bottom, left }
+  if count == 1 then positions = { bottom } end
 
   for index, player in ipairs(game.players) do
     local seat = positions[index]
@@ -604,9 +638,9 @@ local function choosePlayers(ui, monitorName)
     ui.bar(1, " BLACKJACK", C.yellow, C.black)
     ui.text(2, 3, "A table for one, or up to four.", C.white, C.green)
     ui.text(2, 4, "Monitor: " .. tostring(monitorName or "attached"), C.lightGray, C.green)
-    ui.text(2, 5, "One player works on the computer alone.", C.lightGray, C.green)
-    local names = { "1 PLAYER  - computer", "2 PLAYERS - monitor table",
-      "3 PLAYERS - monitor table", "4 PLAYERS - monitor table" }
+    ui.text(2, 5, "Each seat bets 10 diamonds from a 100-diamond stack.", C.lightGray, C.green)
+    local names = { "1 PLAYER  - computer", "2 PLAYERS - north/east",
+      "3 PLAYERS - north/east/south", "4 PLAYERS - all four sides" }
     for index = 1, 4 do
       local y = 7 + index
       local active = index == count
@@ -680,7 +714,10 @@ function M.run(ctx)
       end
       if not refresh() then return end
     elseif event == "monitor_touch" then
-      if monitor and one == monitorName and two and three then
+      -- The event's side is the side of the computer, not the peripheral name
+      -- returned by peripheral.find. Matching them silently dropped every
+      -- touch on directly attached monitors.
+      if monitor and two and three then
         local target = targetAt(touchTargets, two, three)
         if target then
           if target.action == "quit" then return end
@@ -697,7 +734,7 @@ function M.run(ctx)
         end
       end
     elseif event == "monitor_resize" or event == "peripheral" or event == "peripheral_detach" then
-      if one == monitorName then monitor, monitorName = nil, nil end
+      monitor, monitorName = nil, nil
       local found, name = findMonitor(ctx)
       if found and configureMonitor(found) then
         monitor, monitorName = found, name

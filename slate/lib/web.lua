@@ -94,7 +94,11 @@ return function(ctx, util)
   end
 
   function web.available()
-    return #(web.modems or {})
+    -- Callers often ask before open(). Scan here too, otherwise an attached
+    -- modem reads as zero and an app wrongly claims it has no modem.
+    local found = modems()
+    if not web.modems or #web.modems ~= #found then web.modems = found end
+    return #found
   end
 
   function web.id()

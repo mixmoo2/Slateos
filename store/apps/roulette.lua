@@ -29,6 +29,7 @@ local BET_NAMES = {}
 for _, bet in ipairs(BETS) do BET_NAMES[bet.key] = bet.label end
 local STAKE = 10
 local START_BANK = 100
+local DIRECTIONS = { "N", "E", "S", "W" }
 
 local function colour(number)
   if number == 0 then return "GREEN" end
@@ -168,7 +169,7 @@ function M.placeBet(game, bet)
   if player.out or player.bankroll < STAKE then return end
   player.bankroll = player.bankroll - STAKE
   player.bet = bet
-  game.message = player.name .. " bets " .. tostring(STAKE) .. " on " .. BET_NAMES[bet]
+  game.message = player.name .. " bets " .. tostring(STAKE) .. " diamonds on " .. BET_NAMES[bet]
   advanceBet(game, index + 1)
 end
 
@@ -260,18 +261,37 @@ local function wheelBackground(number)
   return C.black
 end
 
+local function wheelStrip(game, width)
+  local center = game.spinIndex
+    or (game.spinNumber and indexOf(game.spinNumber))
+    or (game.resultNumber and indexOf(game.resultNumber))
+    or 1
+  local count = width >= 18 and 5 or 3
+  local half = math.floor(count / 2)
+  local parts = {}
+  for offset = -half, half do
+    local index = ((center + offset - 1) % #WHEEL) + 1
+    local number = WHEEL[index]
+    if offset == 0 then
+      parts[#parts + 1] = "[" .. pad(number, 2) .. "]"
+    else
+      parts[#parts + 1] = pad(number, 2)
+    end
+  end
+  return table.concat(parts, " ")
+end
+
 local function drawWheel(surface, x, y, width, height, game, targets)
   drawBox(surface, x, y, width, height, C.gray, C.green)
   local label = "ROULETTE"
-  if game.phase == "spin" then label = "SPINNING" end
+  if game.phase == "spin" then label = "SPINNING  " .. string.rep(".", (game.spinFrame or 0) % 4) end
   if game.phase == "result" then label = "RESULT" end
   put(surface, x + 1, y + 1, label, C.yellow, C.green)
-  local number = game.spinNumber or game.resultNumber
-  local text = number and tostring(number) or "?"
-  local bg = number and wheelBackground(number) or C.gray
-  local numberWidth = math.min(width - 2, math.max(5, #text + 4))
-  local numberX = x + math.floor((width - numberWidth) / 2)
-  fill(surface, numberX, y + 2, numberWidth, " " .. text .. " ", C.white, bg)
+  -- The numbers move sideways on every tick, so the wheel visibly turns and
+  -- comes to rest on the result instead of just changing one static number.
+  local strip = wheelStrip(game, width - 2)
+  local stripX = x + math.max(1, math.floor((width - #strip) / 2))
+  put(surface, stripX, y + 2, strip, C.yellow, C.green)
   local message = game.message or ""
   fill(surface, x + 1, y + 3, width - 2, " " .. message, C.lightGray, C.green)
   if game.phase == "result" or game.phase == "empty" then
@@ -291,10 +311,12 @@ end
 local function drawSeatPanel(monitor, x, y, width, height, player, index, active, targets)
   drawBox(monitor, x, y, width, height, active and C.yellow or C.gray, C.green)
   local displayName = player.name == ("P" .. index) and "" or (" " .. player.name)
-  local label = (active and "> " or "  ") .. "P" .. index .. displayName
+  local direction = (#game.players == 1) and "S" or (DIRECTIONS[index] or "?")
+  local label = (active and "> " or "  ") .. "P" .. index .. " "
+    .. direction .. displayName
   fill(monitor, x + 1, y + 1, width - 2, label,
     active and C.yellow or C.white, C.green)
-  local bank = "$" .. tostring(player.bankroll)
+  local bank = "D" .. tostring(player.bankroll)
   put(monitor, x + math.max(1, width - #bank - 1), y + 1, bank, C.lightGray, C.green)
   local status
   if player.out then
@@ -325,7 +347,7 @@ end
 local function drawMonitorTable(game, monitor, width, height, targets)
   monitor.setBackgroundColor(C.green or C.black)
   monitor.clear()
-  bar(monitor, 1, width, " ROULETTE   TOUCH YOUR SEAT", C.yellow, C.black)
+  bar(monitor, 1, width, " ROULETTE   TOUCH MONITOR", C.yellow, C.black)
 
   local topWidth = math.min(30, width - 2)
   local topX = math.floor((width - topWidth) / 2) + 1
@@ -335,11 +357,8 @@ local function drawMonitorTable(game, monitor, width, height, targets)
   local left = { x = 1, y = 8, w = sideWidth, h = 6 }
   local right = { x = width - sideWidth + 1, y = 8, w = sideWidth, h = 6 }
   local count = #game.players
-  local positions
-  if count == 1 then positions = { bottom }
-  elseif count == 2 then positions = { top, bottom }
-  elseif count == 3 then positions = { top, right, bottom }
-  else positions = { top, right, bottom, left } end
+  local positions = { top, right, bottom, left }
+  if count == 1 then positions = { bottom } end
 
   for index, player in ipairs(game.players) do
     local seat = positions[index]
@@ -365,7 +384,7 @@ local function drawMonitorLines(game, monitor, width, height, targets)
     local row = 3 + index
     if row >= height - 2 then break end
     local active = game.phase == "bet" and game.current == index
-    local line = string.format(" %sP%d %-4s $%-3d %s", active and ">" or " ", index,
+    local line = string.format(" %sP%d %-4s D%-3d %s", active and ">" or " ", index,
       player.name == ("P" .. index) and "" or player.name, player.bankroll,
       player.bet and ("BET " .. tostring(player.bet):upper()) or (player.result or ""))
     fill(monitor, 1, row, width, line,
@@ -387,7 +406,7 @@ local function drawMonitorLines(game, monitor, width, height, targets)
       "next", nil, targets, 7)
     drawButton(monitor, 10, actionY, "QUIT", "quit", nil, targets, 6)
   end
-  bar(monitor, height, width, " TAP A BET OR USE R/B/O/E/L/H   Q QUIT",
+  bar(monitor, height, width, " TOUCH MONITOR OR USE R/B/O/E/L/H   Q QUIT",
     C.black, C.lightGray)
 end
 
@@ -397,14 +416,15 @@ local function drawComputer(game, monitorName)
   term.setBackgroundColor(C.green or C.black)
   term.clear()
   bar(term, 1, width, " ROULETTE", C.yellow, C.black)
-  fill(term, 1, 2, width, " EUROPEAN WHEEL   $" .. tostring(START_BANK) .. " START"
+  fill(term, 1, 2, width, " EUROPEAN WHEEL   " .. tostring(START_BANK)
+    .. " DIAMONDS START"
     .. (monitorName and ("   TABLE: " .. tostring(monitorName)) or "   COMPUTER TABLE"),
     C.lightGray, C.green)
   drawWheel(term, 2, 3, width - 3, math.min(7, math.max(6, height - 8)), game, nil)
   local current = game.players[game.current or 1]
   local infoY = 10
   fill(term, 1, infoY, width, string.format(
-    " %s   BANK $%d   BET %s   SPINS %d",
+    " %s   BANK D%d   BET %s   SPINS %d",
     current.name, current.bankroll, current.bet and tostring(current.bet):upper() or "-",
     game.round), C.lightGray, C.green)
   if game.phase == "bet" then
@@ -416,7 +436,7 @@ local function drawComputer(game, monitorName)
     fill(term, 1, infoY + 1, width, " SPACE/ENTER BUY IN   Q QUIT", C.white, C.green)
   end
   local footer = game.phase == "bet"
-    and (monitorName and "TOUCH YOUR SEAT OR R/B/O/E/L/H" or "R/B/O/E/L/H BET   Q QUIT")
+    and (monitorName and "TOUCH MONITOR OR R/B/O/E/L/H" or "R/B/O/E/L/H BET   Q QUIT")
     or (monitorName and "TOUCH CENTRE NEXT/QUIT" or "SPACE NEXT   Q QUIT")
   bar(term, height, width, " " .. footer, C.black, C.lightGray)
 end
@@ -472,7 +492,7 @@ local function choosePlayers(ui, monitorName)
     ui.bar(1, " ROULETTE", C.yellow, C.black)
     ui.text(2, 3, "One player on the computer, or up to four around the wheel.", C.white, C.green)
     ui.text(2, 4, "Monitor: " .. tostring(monitorName or "attached"), C.lightGray, C.green)
-    ui.text(2, 5, "Each seat bets 10 chips from a 100-chip bank.", C.lightGray, C.green)
+    ui.text(2, 5, "Each seat bets 10 diamonds from a 100-diamond bank.", C.lightGray, C.green)
     local names = { "1 PLAYER  - computer", "2 PLAYERS - monitor table",
       "3 PLAYERS - monitor table", "4 PLAYERS - monitor table" }
     for index = 1, 4 do
@@ -565,7 +585,9 @@ function M.run(ctx)
       if not refresh() then return end
       scheduleSpin()
     elseif event == "monitor_touch" then
-      if monitor and one == monitorName and two and three then
+      -- Use the coordinates only. The event side can be the computer side, not
+      -- the peripheral name returned by peripheral.find.
+      if monitor and two and three then
         local target = targetAt(touchTargets, two, three)
         if target then
           if target.action == "quit" then return end
@@ -583,7 +605,7 @@ function M.run(ctx)
         end
       end
     elseif event == "monitor_resize" or event == "peripheral" or event == "peripheral_detach" then
-      if one == monitorName then monitor, monitorName = nil, nil end
+      monitor, monitorName = nil, nil
       local found, name = findMonitor(ctx)
       if found and configureMonitor(found) then monitor, monitorName = found, name end
       if not monitor and count > 1 then

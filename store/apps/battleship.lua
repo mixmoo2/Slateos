@@ -416,11 +416,10 @@ end
 function M.run(ctx)
   local ui, util = ctx.ui, ctx.util
   local web = dofile(ctx.root .. "/lib/web.lua")(ctx, util)
-  if web.available() == 0 then
+  if web.open() == 0 then
     ui.message({ "Battleship is online-only.", "", "Attach a modem to use the in-game Slate Web." }, "Battleship")
     return
   end
-  web.open()
   local choice = ui.menu("Battleship", { "Host a battle", "Join a battle", "Quit" },
     "enter choose   q back")
   if choice == 1 then

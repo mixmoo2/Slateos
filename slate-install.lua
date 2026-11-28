@@ -2,7 +2,7 @@
 -- Put this file on a ComputerCraft advanced computer and run:  slate-install
 -- It writes /startup.lua and the whole /slate tree, then you reboot.
 
-local VERSION = "1.19"
+local VERSION = "1.20"
 
 local FILES = {
   ["slate/apps/accounts.lua"] = [==[
@@ -6909,13 +6909,26 @@ function M.run(ctx)
       items[#items + 1] = string.format("%s%s  v%s", app.name, state,
         tostring(app.version or "1"))
     end
+    items[#items + 1] = "Update installed apps"
     items[#items + 1] = "Refresh catalogue"
 
     local choice = ui.menu("App Store", items,
       "enter opens   q closes   " .. tostring(#catalog.apps) .. " app(s)")
     if not choice then return end
 
-    if choice == #items then
+    if choice == #items - 1 then
+      local updated, failed = 0, 0
+      for _, app in ipairs(catalog.apps) do
+        if installed[app.id] then
+          local ok = appstore.install(ctx, app, url, vfs)
+          if ok then updated = updated + 1 else failed = failed + 1 end
+        end
+      end
+      ui.message({
+        string.format("%d app(s) updated.", updated),
+        failed > 0 and (tostring(failed) .. " could not be updated.") or "All installed apps are current.",
+      }, "App Store")
+    elseif choice == #items then
       if not loadCatalog() then
         ui.message({
           "The catalogue could not be refreshed.",
@@ -6926,13 +6939,26 @@ function M.run(ctx)
     else
       local app = catalog.apps[choice]
       local isInstalled = installed[app.id] == true
-      local actions = {
-        isInstalled and "Uninstall" or "Install",
-        "Details",
-        "Back",
-      }
+      local actions
+      if isInstalled then
+        actions = { "Update", "Uninstall", "Details", "Back" }
+      else
+        actions = { "Install", "Details", "Back" }
+      end
       local action = ui.menu(app.name, actions, "enter chooses   q back")
       if action == 1 then
+        local ok, err = appstore.install(ctx, app, url, vfs)
+        if ok then
+          ui.message({
+            app.name .. (isInstalled and " was updated." or " is installed."),
+            "",
+            "It is in the app menu.",
+          }, "App Store")
+        else
+          ui.message({ "Could not " .. (isInstalled and "update " or "install ")
+            .. app.name .. ".", "", tostring(err or "") }, "App Store")
+        end
+      elseif action == 2 then
         if isInstalled then
           local ok, err = appstore.uninstall(ctx, app.id, vfs)
           if ok then
@@ -6943,16 +6969,17 @@ function M.run(ctx)
               "App Store")
           end
         else
-          local ok, err = appstore.install(ctx, app, url, vfs)
-          if ok then
-            ui.message({ app.name .. " is installed.", "", "It is now in the app menu." },
-              "App Store")
-          else
-            ui.message({ "Could not install " .. app.name .. ".", "", tostring(err or "") },
-              "App Store")
-          end
+          ui.message({
+            app.name,
+            "version " .. tostring(app.version or "1"),
+            "",
+            tostring(app.description or "No description."),
+            "",
+            "file: " .. tostring(app.file),
+            "installed: no",
+          }, "App Store")
         end
-      elseif action == 2 then
+      elseif action == 3 and isInstalled then
         ui.message({
           app.name,
           "version " .. tostring(app.version or "1"),
@@ -6960,7 +6987,7 @@ function M.run(ctx)
           tostring(app.description or "No description."),
           "",
           "file: " .. tostring(app.file),
-          "installed: " .. (isInstalled and "yes" or "no"),
+          "installed: yes",
         }, "App Store")
       end
     end
@@ -25434,7 +25461,11 @@ return function(ctx, util)
   end
 
   function web.available()
-    return #(web.modems or {})
+    -- Callers often ask before open(). Scan here too, otherwise an attached
+    -- modem reads as zero and an app wrongly claims it has no modem.
+    local found = modems()
+    if not web.modems or #web.modems ~= #found then web.modems = found end
+    return #found
   end
 
   function web.id()
